@@ -83,6 +83,8 @@ textarea{resize:vertical}
 .ft{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .ft .del{margin-right:auto}
 .line{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;margin-top:6px}
+.line.person{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}
+.nh{margin:0 0 8px 50px}
 .line.sub{grid-template-columns:28px minmax(0,1fr) 44px;align-items:center}
 .line.sub input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
 .line button{border:0;background:none;color:var(--mut);font-size:22px}
@@ -105,6 +107,14 @@ textarea{resize:vertical}
 <input type="text" id="eT" placeholder="Aufgabe" aria-label="Aufgabe" required>
 <div class="two">
 <label class="f">Projekt<select id="eC"></select></label>
+<label class="f">Wer<select id="eW"></select></label>
+</div>
+<div class="two" id="eOther">
+<label class="f">Weitergegeben am<input type="date" id="eG"></label>
+<label class="f">Nachhaken am<input type="date" id="eH"></label>
+</div>
+<div class="two">
+<label class="f" id="eVW">Von<select id="eV"></select></label>
 <label class="f">Fällig<input type="date" id="eD"></label>
 </div>
 <div class="quick" id="eQ"></div>
@@ -121,6 +131,8 @@ textarea{resize:vertical}
 
 <dialog id="se" aria-label="Einstellungen">
 <div class="f">Projekte<div id="pl"></div></div>
+<div class="f">Büros<div id="ol"></div></div>
+<div class="f">Personen<div id="ql"></div></div>
 <label class="f">Web-App-Adresse<input type="url" id="gU" placeholder="https://script.google.com/…"></label>
 <label class="f">Zugangscode<input type="password" id="gC"></label>
 <p id="msg" aria-live="polite"></p>
