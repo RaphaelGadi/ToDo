@@ -27,8 +27,6 @@ main{padding-bottom:170px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--pan);border-radius:99px;padding:4px;gap:4px}
 .seg button{min-height:40px;border:0;background:none;border-radius:99px;font-weight:600;font-size:14px;color:var(--mut);padding:0 6px}
 .seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.12)}
-#area{background:#fff;box-shadow:var(--sh);margin-top:6px}
-#area button[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
 .tl{background:#fff;border:0;border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;text-align:left}
 .tl span{display:block;font-size:14px;color:var(--mut)}
@@ -37,8 +35,8 @@ main{padding-bottom:170px}
 .cols{display:grid;gap:12px;margin-top:12px;align-items:start}
 @media(min-width:700px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .card{background:#fff;border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px 6px;scroll-margin-top:60px}
-.card h2{font-size:18px;margin:0 0 4px;display:flex;justify-content:space-between}
-.card h2 small{font-size:14px;font-weight:400;color:var(--mut)}
+.card h2{font-size:18px;margin:0 0 4px;display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.card h2 small{margin-left:auto;font-size:14px;font-weight:400;color:var(--mut)}
 .card h2.red{color:var(--red)}
 .t{border-top:1px solid var(--line)}
 .card h2+.t{border-top:0}
@@ -54,7 +52,10 @@ main{padding-bottom:170px}
 .tx em{font-style:normal}
 .tx .red{color:var(--red);font-weight:600}
 .done .tx b{color:var(--mut);text-decoration:line-through}
-.sc{border:0;background:var(--pan);border-radius:99px;font-size:13px;min-height:32px;min-width:48px;font-variant-numeric:tabular-nums}
+.act{display:flex;align-items:center;gap:2px}
+.sc{background:var(--pan);border-radius:99px;font-size:13px;padding:4px 10px;color:var(--mut);font-variant-numeric:tabular-nums}
+.pen,.pa{border:0;background:none;width:44px;height:44px;display:grid;place-items:center;color:var(--mut)}
+.pa{font-size:24px;margin:-10px -10px -10px 0}
 .subs{padding:0 0 6px 44px}
 .subs label{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px}
 .subs input{width:20px;height:20px;accent-color:var(--ink);flex:none}
@@ -70,6 +71,7 @@ dialog::backdrop{background:rgb(0 0 0/.35)}
 input[type=text],input[type=url],input[type=password],input[type=date],input[type=number],select,textarea{-webkit-appearance:none;appearance:none;width:100%;min-height:46px;border:0;border-radius:12px;background:var(--pan);padding:10px 12px;font-size:16px;color:var(--ink);text-align:left}
 input[type=date]{height:46px}
 input[type=date]::-webkit-date-and-time-value{text-align:left}
+#proj{background-color:#fff;box-shadow:var(--sh);border-radius:99px;font-weight:600;padding-left:18px;margin-top:6px;text-overflow:ellipsis}
 select{padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 17px) 20px,calc(100% - 11px) 20px;background-size:6px 6px;background-repeat:no-repeat}
 textarea{resize:vertical}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:0 10px}
@@ -92,7 +94,7 @@ textarea{resize:vertical}
 <body>
 <div class="wrap">
 <header><h1 id="hd"></h1><span id="st" aria-live="polite"></span><button class="gear" id="gear" aria-label="Einstellungen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></header>
-<div class="seg" id="area" role="group" aria-label="Bereich"></div>
+<select id="proj" aria-label="Projektfilter"></select>
 <main id="view"></main>
 </div>
 <button id="add" aria-label="Neue Aufgabe">+</button>
@@ -101,9 +103,8 @@ textarea{resize:vertical}
 <dialog id="ed" aria-label="Aufgabe">
 <form id="ef" autocomplete="off">
 <input type="text" id="eT" placeholder="Aufgabe" aria-label="Aufgabe" required>
-<div class="f"><div class="seg" id="eA" role="group" aria-label="Bereich"></div></div>
 <div class="two">
-<label class="f">Kategorie<select id="eC"></select></label>
+<label class="f">Projekt<select id="eC"></select></label>
 <label class="f">Fällig<input type="date" id="eD"></label>
 </div>
 <div class="quick" id="eQ"></div>
@@ -119,8 +120,7 @@ textarea{resize:vertical}
 </dialog>
 
 <dialog id="se" aria-label="Einstellungen">
-<div class="f">Kategorien Arbeit<div id="ca"></div></div>
-<div class="f">Kategorien Privat<div id="cp"></div></div>
+<div class="f">Projekte<div id="pl"></div></div>
 <label class="f">Web-App-Adresse<input type="url" id="gU" placeholder="https://script.google.com/…"></label>
 <label class="f">Zugangscode<input type="password" id="gC"></label>
 <p id="msg" aria-live="polite"></p>
