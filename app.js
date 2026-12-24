@@ -187,24 +187,32 @@ $("#eX").onclick=e=>{if(e.target.textContent!=="Wirklich?")return e.target.textC
 
 /* ---------- Einstellungen ---------- */
 const listLine=(k,i,v)=>`<div class="line"><input type="text" value="${esc(v)}" readonly aria-label="Eintrag"><button data-k="${k}" data-i="${i}" aria-label="${esc(v)} entfernen">×</button></div>`;
-const newLine=(k,label,extra="")=>`<div class="line${extra?" person":""}"><input type="text" data-new="${k}" placeholder="Neu" aria-label="${label}">${extra}<button data-k="${k}" aria-label="Hinzufügen">+</button></div>`;
+const newLine=(k,label,extra="")=>`<div class="line${extra?" person":""}"><input type="text" data-new="${k}" placeholder="${extra?"Name":"Neu"}" aria-label="${label}">${extra}<button data-k="${k}" aria-label="Hinzufügen">+</button></div>`;
 function catUI(){
   $("#pl").innerHTML=projects().map((v,i)=>listLine("projects",i,v)).join("")+newLine("projects","Neues Projekt");
   $("#ol").innerHTML=offices().map((v,i)=>listLine("offices",i,v)).join("")+newLine("offices","Neues Büro");
-  $("#ql").innerHTML=persons().map((p,i)=>listLine("persons",i,whoTxt(p.n))).join("")+newLine("persons","Neue Person",`<select id="pOff" aria-label="Büro">${opt("","","Büro")}${offices().map(o=>opt(o,"")).join("")}</select>`);
+  $("#ql").innerHTML=persons().map((p,i)=>listLine("persons",i,whoTxt(p.n))).join("")+newLine("persons","Neue Person",`<input type="text" id="pOff" list="offL" placeholder="Büro" aria-label="Büro"><datalist id="offL">${offices().map(o=>opt(o,"")).join("")}</datalist>`);
 }
 function catChange(k,i){
-  const l=[...({projects,offices,persons})[k]()];
-  if(i===undefined){
-    const v=$(`[data-new="${k}"]`).value.trim();
-    const taken=k==="projects"?l:[...offices(),...persons().map(p=>p.n)];
-    if(!v||taken.includes(v))return;
-    l.push(k==="persons"?{n:v,o:$("#pOff").value}:v);
-  }else l.splice(+i,1);
-  put({...DB.cfg,id:"cfg",[k]:l});catUI();
+  const l=[...({projects,offices,persons})[k]()],c={...DB.cfg,id:"cfg"};
+  if(i!==undefined)l.splice(+i,1);
+  else{
+    const v=$(`[data-new="${k}"]`).value.trim();if(!v)return;
+    if(k==="persons"){
+      const o=$("#pOff").value.trim(),at=l.findIndex(p=>p.n===v);
+      if(v===o||offices().includes(v))return;
+      /* gleicher Name nochmal: Büro wird geändert */
+      if(at<0)l.push({n:v,o});else l[at]={n:v,o};
+      if(o&&!offices().includes(o)&&!l.some(p=>p.n===o))c.offices=[...offices(),o];
+    }else{
+      if(l.includes(v)||(k==="offices"&&persons().some(p=>p.n===v)))return;
+      l.push(v);
+    }
+  }
+  c[k]=l;put(c);catUI();
 }
 $("#se").onclick=e=>{const b=e.target.closest("button[data-k]");if(b)catChange(b.dataset.k,b.dataset.i)};
-$("#se").onkeydown=e=>{if(e.key==="Enter"&&e.target.dataset.new)catChange(e.target.dataset.new)};
+$("#se").onkeydown=e=>{if(e.key!=="Enter")return;if(e.target.id==="pOff")catChange("persons");else if(e.target.dataset.new)catChange(e.target.dataset.new)};
 $("#gear").onclick=()=>{const g=ls.get("td.gs",{});$("#gU").value=g.url||"";$("#gC").value=g.code||"";$("#msg").textContent="";catUI();$("#se").showModal()};
 $("#seX").onclick=()=>$("#se").close();
 $("#gGo").onclick=async()=>{
