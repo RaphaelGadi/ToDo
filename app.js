@@ -26,7 +26,7 @@ function nextDue(t,now=today()){
 }
 
 /* ---------- Daten ---------- */
-let DB=ls.get("td.db",{}),DIRTY=ls.get("td.dirty",{}),proj=ls.get("td.proj",""),tab="heute",mode=ls.get("td.gs",null)?"load":"local",open=new Set(),upd="",draft="";
+let DB=ls.get("td.db",{}),DIRTY=ls.get("td.dirty",{}),proj=ls.get("td.proj",""),tab="heute",mode=ls.get("td.gs",null)?"load":"local",open=new Set(),upd="",draft="",query="";
 const projects=()=>(DB.cfg&&DB.cfg.projects)||[];
 const every=()=>Object.values(DB).filter(d=>d.id!=="cfg"&&!d.del);
 const tasks=()=>every().filter(d=>!proj||d.cat===proj);
@@ -92,7 +92,7 @@ const short=d=>fmt(d,{day:"numeric",month:"numeric"});
 function row(t){
   const subs=t.subs||[],open_=!t.done,late=open_&&t.due&&t.due<today(),ask=open_&&t.who&&t.follow&&t.follow<=today(),ex=open.has(t.id);
   const meta=[t.who&&tab!=="andere"&&`<em>→ ${esc(t.who)}</em>`,!t.who&&t.from&&`<em>von ${esc(t.from)}</em>`,t.due&&`<em${late?' class="red"':""}>${t.who?"bis ":""}${dueTxt(t.due)}</em>`,t.who&&t.given&&`<em>seit ${short(t.given)}</em>`,open_&&t.who&&t.follow&&`<em${ask?' class="red"':""}>Update ${dueTxt(t.follow)}</em>`,t.cat&&!proj&&`<em>${esc(t.cat)}</em>`,t.rep&&'<em aria-label="wiederholt">↻</em>',t.note&&'<em>Notiz</em>'].filter(Boolean).join("");
-  return `<div class="t${t.done?" done":""}" data-id="${esc(t.id)}"><div class="tr"><button class="ck p${t.prio|0}" role="checkbox" aria-checked="${!!t.done}" aria-label="Erledigt: ${esc(t.title)}"><i>${t.done?"✓":""}</i></button><button class="tx"${subs.length?` aria-expanded="${ex}"`:""}><b>${esc(t.title)}</b><span>${meta}</span></button>${subs.length?`<div class="act"><span class="sc">${subs.filter(s=>s.d).length}/${subs.length} ${ex?"▴":"▾"}</span><button class="pen" aria-label="Bearbeiten">${PEN}</button></div>`:""}</div>${t.log&&t.log.length?`<div class="stand">${short(t.log[0].d)} ${esc(t.log[0].t)}</div>`:""}${upd===t.id?`<div class="up"><input type="text" class="ui" placeholder="Stand" aria-label="Stand" value="${esc(draft)}"><button class="btn pri us">OK</button></div>`:ask?'<button class="btn nh">Update bekommen</button>':""}${ex&&subs.length?`<div class="subs">${subs.map((s,i)=>`<label><input type="checkbox" data-i="${i}"${s.d?" checked":""}><span>${esc(s.t)}</span></label>`).join("")}</div>`:""}</div>`;
+  return `<div class="t${t.done?" done":""}" data-id="${esc(t.id)}"><div class="tr"><button class="ck p${t.prio|0}" role="checkbox" aria-checked="${!!t.done}" aria-label="Erledigt: ${esc(t.title)}"><i>${t.done?"✓":""}</i></button><button class="tx"${subs.length?` aria-expanded="${ex}"`:""}><b>${esc(t.title)}</b><span>${meta}</span></button>${subs.length?`<div class="act"><span class="sc">${subs.filter(s=>s.d).length}/${subs.length} ${ex?"▴":"▾"}</span><button class="pen" aria-label="Bearbeiten">${PEN}</button></div>`:""}</div>${t.log&&t.log.length?`<div class="stand">${short(t.log[0].d)} ${esc(t.log[0].t)}</div>`:""}${upd===t.id?`<div class="up"><input type="text" class="ui" placeholder="Stand" aria-label="Stand" value="${esc(draft)}"></div>`:""}${open_&&t.who&&(ask||tab==="andere"||upd===t.id)?`<div class="nb">${ask||upd===t.id?`<button class="btn" data-plus="3">+3 Tage</button><button class="btn" data-plus="7">+1 Woche</button>`:""}${ask&&upd!==t.id?'<button class="btn nh">Update bekommen</button>':""}<button class="btn cp">Text kopieren</button></div>`:""}${ex&&subs.length?`<div class="subs">${subs.map((s,i)=>`<label><input type="checkbox" data-i="${i}"${s.d?" checked":""}><span>${esc(s.t)}</span></label>`).join("")}</div>`:""}</div>`;
 }
 const card=(h,list,o={})=>`<section class="card" id="${o.id||""}"><h2${o.red?' class="red"':""}>${esc(h)}<small>${list.length}</small>${o.who?`<button class="pa" data-add="${esc(o.who)}" aria-label="Neue Aufgabe in ${esc(h)}">+</button>`:""}</h2>${list.map(row).join("")||'<div class="empty">Nichts offen</div>'}</section>`;
 const group=(list,key)=>list.reduce((m,t)=>(m.set(key(t),[...(m.get(key(t))||[]),t]),m),new Map());
@@ -119,12 +119,18 @@ const VIEWS={
 const icon=p=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const TABS={heute:["Heute",'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>'],mir:["Bei mir",'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/>'],andere:["Bei anderen",'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5M16 5a3.5 3.5 0 0 1 0 6.5M18 15c2 .7 3.500 2.300 3.500 5"/>'],erledigt:["Erledigt",'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>']};
 const seg=(el,opts,val)=>el.innerHTML=Object.entries(opts).map(([k,v])=>`<button type="button" data-v="${k}" aria-pressed="${k===String(val)}">${v}</button>`).join("");
+/* Suche geht über alle Aufgaben, unabhängig von Projektfilter und Reiter */
+function found(){
+  const hit=t=>[t.title,t.note,t.cat,t.who,officeOf(t.who),t.from,...(t.subs||[]).map(x=>x.t),...(t.log||[]).map(x=>x.t)].join("\n").toLowerCase().includes(query);
+  return `<div class="cols">${card("Treffer",every().filter(hit).sort((a,b)=>!!a.done-!!b.done||byDue(a,b)))}</div>`;
+}
 function render(){
   $("#hd").textContent=new Date().toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"});
   const pn=names();if(proj&&!pn.includes(proj)){proj="";ls.set("td.proj","")}
   $("#proj").innerHTML=`<option value="">Alle Projekte</option>`+pn.map(p=>`<option${p===proj?" selected":""}>${esc(p)}</option>`).join("");
   $("#nav").innerHTML=Object.entries(TABS).map(([k,[n,p]])=>`<button data-tab="${k}"${k===tab?' aria-current="page"':""}>${icon(p)}<span>${n}</span></button>`).join("");
-  $("#view").innerHTML=VIEWS[tab](tasks());
+  $("#proj").hidden=!!query;
+  $("#view").innerHTML=query?found():VIEWS[tab](tasks());
   status();
 }
 
@@ -226,12 +232,18 @@ $("#gGo").onclick=async()=>{
 
 /* ---------- Bedienung ---------- */
 /* Stand darf leer bleiben, dann wird nur der Termin verschoben */
-function saveUpd(id){const t=DB[id],n=draft.trim();upd="";put({...t,follow:addD(today(),7),log:n?[{d:today(),t:n},...(t.log||[])].slice(0,20):t.log||[]})}
+function saveUpd(id,days=7){const t=DB[id],n=upd===id?draft.trim():"";upd="";put({...t,follow:addD(today(),days),log:n?[{d:today(),t:n},...(t.log||[])].slice(0,20):t.log||[]})}
+const askText=t=>`Hallo${offices().includes(t.who)?"":" "+t.who}, kurze Nachfrage zu „${t.title}“${t.cat?` (${t.cat})`:""}: Wie ist der Stand?${t.due?` Termin ist der ${short(t.due)}`:""} Danke!`;
+async function copyAsk(t,b){
+  const text=askText(t);
+  try{await navigator.clipboard.writeText(text);b.textContent="Kopiert"}catch(e){prompt("Text kopieren",text)}
+}
+$("#q").oninput=e=>{query=e.target.value.trim().toLowerCase();render()};
 $("#view").oninput=e=>{if(e.target.classList.contains("ui"))draft=e.target.value};
 $("#view").onkeydown=e=>{if(e.key==="Enter"&&e.target.classList.contains("ui"))saveUpd(e.target.closest(".t").dataset.id)};
 $("#add").onclick=()=>edit();
 $("#proj").onchange=e=>{proj=e.target.value;ls.set("td.proj",proj);render()};
-$("#nav").onclick=e=>{const b=e.target.closest("button");if(b){tab=b.dataset.tab;render();scrollTo(0,0)}};
+$("#nav").onclick=e=>{const b=e.target.closest("button");if(b){tab=b.dataset.tab;query=$("#q").value="";render();scrollTo(0,0)}};
 $("#view").onclick=e=>{
   const b=e.target.closest("button");
   if(!b){const i=e.target.dataset.i;if(i!==undefined){const t=DB[e.target.closest(".t").dataset.id];put({...t,subs:t.subs.map((s,k)=>k===+i?{t:s.t,d:+e.target.checked}:s)})}return}
@@ -240,7 +252,8 @@ $("#view").onclick=e=>{
   if(b.dataset.add!==undefined)return edit(undefined,b.dataset.add);
   const id=b.closest(".t").dataset.id;
   if(b.classList.contains("nh")){upd=id;draft="";render();return $(".ui").focus()}
-  if(b.classList.contains("us"))return saveUpd(id);
+  if(b.dataset.plus)return saveUpd(id,+b.dataset.plus);
+  if(b.classList.contains("cp"))return copyAsk(DB[id],b);
   if(b.classList.contains("ck"))toggle(id);
   else if(b.classList.contains("tx")&&(DB[id].subs||[]).length){open.has(id)?open.delete(id):open.add(id);render()}
   else edit(id);
