@@ -153,7 +153,6 @@ function edit(id,who=""){
   seg($("#eP"),{0:"Normal",1:"Mittel",2:"Hoch"},ePrio);fillCats(t.cat||"");
   fillWho($("#eW"),"Ich",t.who||"");fillWho($("#eV"),"–",t.from||"");$("#eG").value=t.given||"";$("#eH").value=t.follow||"";whoUI();
   $("#eB").value=t.due||"";$("#eL").value="";$("#eLog").innerHTML=(t.log||[]).map(l=>`<li>${short(l.d)} ${esc(l.t)}</li>`).join("");
-  $("#eMore").open=!!cur;
   $("#eR").value=t.rep?t.rep.u:"";$("#eN").value=t.rep&&t.rep.n||1;repUI();
   $("#eS").innerHTML="";(t.subs||[]).forEach(subLine);
   $("#eX").hidden=!cur;$("#eX").textContent="Löschen";
