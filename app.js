@@ -26,7 +26,7 @@ function nextDue(t,now=today()){
 }
 
 /* ---------- Daten ---------- */
-let DB=ls.get("td.db",{}),DIRTY=ls.get("td.dirty",{}),proj=ls.get("td.proj",""),tab="heute",mode=ls.get("td.gs",null)?"load":"local",open=new Set();
+let DB=ls.get("td.db",{}),DIRTY=ls.get("td.dirty",{}),proj=ls.get("td.proj",""),tab="heute",mode=ls.get("td.gs",null)?"load":"local",open=new Set(),upd="",draft="";
 const projects=()=>(DB.cfg&&DB.cfg.projects)||[];
 const every=()=>Object.values(DB).filter(d=>d.id!=="cfg"&&!d.del);
 const tasks=()=>every().filter(d=>!proj||d.cat===proj);
@@ -53,7 +53,7 @@ function toggle(id){
   const due=nextDue(t),base=t.base||t.id,nid=base+"."+due;
   t.next=nid;
   if(DB[nid]&&!DB[nid].del)return put(t);
-  const nx={...t,id:nid,base,due,done:0,dom:t.dom||+(t.due||due).slice(8),subs:(t.subs||[]).map(s=>({t:s.t,d:0}))};
+  const nx={...t,id:nid,base,due,done:0,dom:t.dom||+(t.due||due).slice(8),subs:(t.subs||[]).map(s=>({t:s.t,d:0})),log:[]};
   delete nx.next;
   if(nx.who){nx.given=today();nx.follow=due}
   nx.u=nx.fresh=Math.max(Date.now(),((DB[nid]||{}).u||0)+1);
@@ -91,8 +91,8 @@ const PEN='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="c
 const short=d=>fmt(d,{day:"numeric",month:"numeric"});
 function row(t){
   const subs=t.subs||[],open_=!t.done,late=open_&&t.due&&t.due<today(),ask=open_&&t.who&&t.follow&&t.follow<=today(),ex=open.has(t.id);
-  const meta=[t.who&&tab!=="andere"&&`<em>→ ${esc(t.who)}</em>`,!t.who&&t.from&&`<em>von ${esc(t.from)}</em>`,t.due&&`<em${late?' class="red"':""}>${t.who?"bis ":""}${dueTxt(t.due)}</em>`,t.who&&t.given&&`<em>seit ${short(t.given)}</em>`,open_&&t.who&&t.follow&&`<em${ask?' class="red"':""}>nachhaken ${dueTxt(t.follow)}</em>`,t.cat&&!proj&&`<em>${esc(t.cat)}</em>`,t.rep&&'<em aria-label="wiederholt">↻</em>',t.note&&'<em>Notiz</em>'].filter(Boolean).join("");
-  return `<div class="t${t.done?" done":""}" data-id="${esc(t.id)}"><div class="tr"><button class="ck p${t.prio|0}" role="checkbox" aria-checked="${!!t.done}" aria-label="Erledigt: ${esc(t.title)}"><i>${t.done?"✓":""}</i></button><button class="tx"${subs.length?` aria-expanded="${ex}"`:""}><b>${esc(t.title)}</b><span>${meta}</span></button>${subs.length?`<div class="act"><span class="sc">${subs.filter(s=>s.d).length}/${subs.length} ${ex?"▴":"▾"}</span><button class="pen" aria-label="Bearbeiten">${PEN}</button></div>`:""}</div>${ask?'<button class="btn nh">Nachgehakt, +1 Woche</button>':""}${ex&&subs.length?`<div class="subs">${subs.map((s,i)=>`<label><input type="checkbox" data-i="${i}"${s.d?" checked":""}><span>${esc(s.t)}</span></label>`).join("")}</div>`:""}</div>`;
+  const meta=[t.who&&tab!=="andere"&&`<em>→ ${esc(t.who)}</em>`,!t.who&&t.from&&`<em>von ${esc(t.from)}</em>`,t.due&&`<em${late?' class="red"':""}>${t.who?"bis ":""}${dueTxt(t.due)}</em>`,t.who&&t.given&&`<em>seit ${short(t.given)}</em>`,open_&&t.who&&t.follow&&`<em${ask?' class="red"':""}>Update ${dueTxt(t.follow)}</em>`,t.cat&&!proj&&`<em>${esc(t.cat)}</em>`,t.rep&&'<em aria-label="wiederholt">↻</em>',t.note&&'<em>Notiz</em>'].filter(Boolean).join("");
+  return `<div class="t${t.done?" done":""}" data-id="${esc(t.id)}"><div class="tr"><button class="ck p${t.prio|0}" role="checkbox" aria-checked="${!!t.done}" aria-label="Erledigt: ${esc(t.title)}"><i>${t.done?"✓":""}</i></button><button class="tx"${subs.length?` aria-expanded="${ex}"`:""}><b>${esc(t.title)}</b><span>${meta}</span></button>${subs.length?`<div class="act"><span class="sc">${subs.filter(s=>s.d).length}/${subs.length} ${ex?"▴":"▾"}</span><button class="pen" aria-label="Bearbeiten">${PEN}</button></div>`:""}</div>${t.log&&t.log.length?`<div class="stand">${short(t.log[0].d)} ${esc(t.log[0].t)}</div>`:""}${upd===t.id?`<div class="up"><input type="text" class="ui" placeholder="Stand" aria-label="Stand" value="${esc(draft)}"><button class="btn pri us">OK</button></div>`:ask?'<button class="btn nh">Update bekommen</button>':""}${ex&&subs.length?`<div class="subs">${subs.map((s,i)=>`<label><input type="checkbox" data-i="${i}"${s.d?" checked":""}><span>${esc(s.t)}</span></label>`).join("")}</div>`:""}</div>`;
 }
 const card=(h,list,o={})=>`<section class="card" id="${o.id||""}"><h2${o.red?' class="red"':""}>${esc(h)}<small>${list.length}</small>${o.who?`<button class="pa" data-add="${esc(o.who)}" aria-label="Neue Aufgabe in ${esc(h)}">+</button>`:""}</h2>${list.map(row).join("")||'<div class="empty">Nichts offen</div>'}</section>`;
 const group=(list,key)=>list.reduce((m,t)=>(m.set(key(t),[...(m.get(key(t))||[]),t]),m),new Map());
@@ -101,7 +101,8 @@ const VIEWS={
     const t=today(),w=addD(t,7),o=all.filter(x=>!x.done).sort(byDue),mine=o.filter(x=>!x.who),other=o.filter(x=>x.who);
     const late=mine.filter(x=>x.due&&x.due<t),now=mine.filter(x=>x.due===t),ask=other.filter(x=>act(x)&&act(x)<=t),week=o.filter(x=>act(x)>t&&act(x)<=w),high=mine.filter(x=>x.prio===2&&(!x.due||x.due>w));
     const tile=(n,v,to,c="")=>`<button class="tl${c}" data-to="${to}"><span>${n}</span><b>${v}</b></button>`;
-    return `<div class="tiles">${tile("Überfällig",late.length,"late",late.length?" red":"")}${tile("Heute",now.length,"now")}${tile("Nachhaken",ask.length,"ask",ask.length?" red":"")}${tile("Bei anderen",other.length,"andere")}</div><div class="cols">${late.length?card("Überfällig",late,{id:"late",red:1}):""}${card("Heute",now,{id:"now"})}${card("Nachhaken",ask,{id:"ask"})}${card("Nächste 7 Tage",week,{id:"week"})}${high.length?card("Wichtig später",high):""}</div>`;
+    const cards=[late.length&&card("Überfällig",late,{id:"late",red:1}),now.length&&card("Heute",now,{id:"now"}),ask.length&&card("Update holen",ask,{id:"ask"}),week.length&&card("Nächste 7 Tage",week,{id:"week"}),high.length&&card("Wichtig später",high)].filter(Boolean);
+    return `<div class="tiles">${tile("Überfällig",late.length,"late",late.length?" red":"")}${tile("Heute",now.length,"now")}${tile("Updates",ask.length,"ask",ask.length?" red":"")}${tile("Andere",other.length,"andere")}</div><div class="cols">${cards.join("")||card("Heute",[])}</div>`;
   },
   mir(all){
     return `<div class="cols">${card("Bei mir",all.filter(x=>!x.done&&!x.who).sort(byDue))}</div>`;
@@ -139,7 +140,9 @@ function fillWho(el,first,sel){
   el.innerHTML=opt("",sel,first)+(p.length?`<optgroup label="Personen">${p.map(n=>opt(n,sel,whoTxt(n))).join("")}</optgroup>`:"")+(o.length?`<optgroup label="Büros">${o.map(n=>opt(n,sel)).join("")}</optgroup>`:"")+(sel&&!p.includes(sel)&&!o.includes(sel)?opt(sel,sel):"");
 }
 function whoUI(){
-  const w=!!$("#eW").value;$("#eOther").hidden=!w;$("#eVW").hidden=w;
+  const w=!!$("#eW").value;
+  $("#eVW").hidden=w;$("#eD").hidden=w;$("#eH").hidden=$("#eBW").hidden=$("#eGW").hidden=$("#eSt").hidden=!w;
+  $("#eDL").textContent=w?"Update holen am":"Fällig";
   if(w){$("#eG").value||=today();$("#eH").value||=addD(today(),7)}
 }
 function edit(id,who=""){
@@ -149,6 +152,8 @@ function edit(id,who=""){
   $("#eT").value=t.title;$("#eD").value=t.due||"";$("#eM").value=t.note||"";
   seg($("#eP"),{0:"Normal",1:"Mittel",2:"Hoch"},ePrio);fillCats(t.cat||"");
   fillWho($("#eW"),"Ich",t.who||"");fillWho($("#eV"),"–",t.from||"");$("#eG").value=t.given||"";$("#eH").value=t.follow||"";whoUI();
+  $("#eB").value=t.due||"";$("#eL").value="";$("#eLog").innerHTML=(t.log||[]).map(l=>`<li>${short(l.d)} ${esc(l.t)}</li>`).join("");
+  $("#eMore").open=!!cur;
   $("#eR").value=t.rep?t.rep.u:"";$("#eN").value=t.rep&&t.rep.n||1;repUI();
   $("#eS").innerHTML="";(t.subs||[]).forEach(subLine);
   $("#eX").hidden=!cur;$("#eX").textContent="Löschen";
@@ -156,17 +161,23 @@ function edit(id,who=""){
 }
 $("#eR").innerHTML=Object.entries(REPS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
 $("#eR").onchange=repUI;
-$("#eW").onchange=whoUI;
-$("#eQ").innerHTML=[["Heute",0],["Morgen",1],["+1 Woche",7],["Ohne",""]].map(([n,v])=>`<button type="button" data-d="${v}">${n}</button>`).join("");
-$("#eQ").onclick=e=>{const v=e.target.dataset.d;if(v!==undefined)$("#eD").value=v===""?"":addD(today(),+v)};
+$("#eW").onchange=()=>{
+  /* Termin beim Wechsel zwischen "Ich" und anderen mitnehmen */
+  if($("#eW").value){if($("#eD").value&&!$("#eB").value)$("#eB").value=$("#eD").value}else if($("#eB").value)$("#eD").value=$("#eB").value;
+  whoUI();
+};
+$("#eQ").innerHTML=[["Heute",0],["Morgen",1],["1 Woche",7],["Ohne",""]].map(([n,v])=>`<button type="button" data-d="${v}">${n}</button>`).join("");
+$("#eQ").onclick=e=>{const v=e.target.dataset.d;if(v!==undefined)$($("#eW").value?"#eH":"#eD").value=v===""?"":addD(today(),+v)};
 $("#eP").onclick=e=>{const v=e.target.dataset.v;if(!v)return;ePrio=+v;seg($("#eP"),{0:"Normal",1:"Mittel",2:"Hoch"},v)};
 $("#eSA").onclick=()=>subLine().children[1].focus();
 $("#eS").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();subLine().children[1].focus()}};
 $("#ef").onsubmit=e=>{
   e.preventDefault();
   const title=$("#eT").value.trim();if(!title)return;
-  const u=$("#eR").value,due=$("#eD").value||(u?today():"");
+  const who=$("#eW").value,u=$("#eR").value,due=$(who?"#eB":"#eD").value||(u?today():"");
+  const note=who?$("#eL").value.trim():"",log=[...(note?[{d:today(),t:note}]:[]),...((cur&&cur.log)||[])].slice(0,20);
   const d={...(cur||{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),done:0}),title,cat:$("#eC").value,due,who:$("#eW").value,from:$("#eW").value?"":$("#eV").value,given:$("#eW").value?$("#eG").value:"",follow:$("#eW").value?$("#eH").value:"",prio:ePrio,note:$("#eM").value.trim(),
+    log,
     rep:u?{u,n:Math.max(1,parseInt($("#eN").value)||1)}:null,
     subs:[...$("#eS").children].map(l=>({t:l.children[1].value.trim(),d:+l.children[0].checked})).filter(s=>s.t)};
   if(!cur||cur.due!==due)d.dom=due?+due.slice(8):0;
@@ -207,6 +218,10 @@ $("#gGo").onclick=async()=>{
 };
 
 /* ---------- Bedienung ---------- */
+/* Stand darf leer bleiben, dann wird nur der Termin verschoben */
+function saveUpd(id){const t=DB[id],n=draft.trim();upd="";put({...t,follow:addD(today(),7),log:n?[{d:today(),t:n},...(t.log||[])].slice(0,20):t.log||[]})}
+$("#view").oninput=e=>{if(e.target.classList.contains("ui"))draft=e.target.value};
+$("#view").onkeydown=e=>{if(e.key==="Enter"&&e.target.classList.contains("ui"))saveUpd(e.target.closest(".t").dataset.id)};
 $("#add").onclick=()=>edit();
 $("#proj").onchange=e=>{proj=e.target.value;ls.set("td.proj",proj);render()};
 $("#nav").onclick=e=>{const b=e.target.closest("button");if(b){tab=b.dataset.tab;render();scrollTo(0,0)}};
@@ -217,7 +232,8 @@ $("#view").onclick=e=>{
   if(b.dataset.to){const c=$("#"+b.dataset.to);return c&&c.scrollIntoView({behavior:"smooth"})}
   if(b.dataset.add!==undefined)return edit(undefined,b.dataset.add);
   const id=b.closest(".t").dataset.id;
-  if(b.classList.contains("nh"))return put({...DB[id],follow:addD(today(),7)});
+  if(b.classList.contains("nh")){upd=id;draft="";render();return $(".ui").focus()}
+  if(b.classList.contains("us"))return saveUpd(id);
   if(b.classList.contains("ck"))toggle(id);
   else if(b.classList.contains("tx")&&(DB[id].subs||[]).length){open.has(id)?open.delete(id):open.add(id);render()}
   else edit(id);
