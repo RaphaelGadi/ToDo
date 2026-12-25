@@ -26,7 +26,7 @@ function nextDue(t,now=today()){
 }
 
 /* ---------- Daten ---------- */
-let DB=ls.get("td.db",{}),DIRTY=ls.get("td.dirty",{}),proj=ls.get("td.proj",""),tab="heute",mode=ls.get("td.gs",null)?"load":"local",open=new Set(),upd="",draft="",query="";
+let DB=ls.get("td.db",{}),DIRTY=ls.get("td.dirty",{}),proj=ls.get("td.proj",""),tab="heute",day="",mode=ls.get("td.gs",null)?"load":"local",open=new Set(),upd="",draft="",query="";
 const projects=()=>(DB.cfg&&DB.cfg.projects)||[];
 const every=()=>Object.values(DB).filter(d=>d.id!=="cfg"&&!d.del);
 const tasks=()=>every().filter(d=>!proj||d.cat===proj);
@@ -87,22 +87,32 @@ function status(){
 
 /* ---------- Ansicht ---------- */
 const byDue=(a,b)=>(act(a)||"9999").localeCompare(act(b)||"9999")||b.prio-a.prio||a.title.localeCompare(b.title,"de");
-const PEN='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>';
 const short=d=>fmt(d,{day:"numeric",month:"numeric"});
+const hue=s=>[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,200);
+/* Knöpfe und Unteraufgaben erscheinen erst nach dem Antippen */
+const expands=t=>!!((t.subs||[]).length||(t.who&&!t.done));
 function row(t){
-  const subs=t.subs||[],open_=!t.done,late=open_&&t.due&&t.due<today(),ask=open_&&t.who&&t.follow&&t.follow<=today(),ex=open.has(t.id);
-  const meta=[t.who&&tab!=="andere"&&`<em>→ ${esc(t.who)}</em>`,!t.who&&t.from&&`<em>von ${esc(t.from)}</em>`,t.due&&`<em${late?' class="red"':""}>${t.who?"bis ":""}${dueTxt(t.due)}</em>`,t.who&&t.given&&`<em>seit ${short(t.given)}</em>`,open_&&t.who&&t.follow&&`<em${ask?' class="red"':""}>Update ${dueTxt(t.follow)}</em>`,t.cat&&!proj&&`<em>${esc(t.cat)}</em>`,t.rep&&'<em aria-label="wiederholt">↻</em>',t.note&&'<em>Notiz</em>'].filter(Boolean).join("");
-  return `<div class="t${t.done?" done":""}" data-id="${esc(t.id)}"><div class="tr"><button class="ck p${t.prio|0}" role="checkbox" aria-checked="${!!t.done}" aria-label="Erledigt: ${esc(t.title)}"><i>${t.done?"✓":""}</i></button><button class="tx"${subs.length?` aria-expanded="${ex}"`:""}><b>${esc(t.title)}</b><span>${meta}</span></button>${subs.length?`<div class="act"><span class="sc">${subs.filter(s=>s.d).length}/${subs.length} ${ex?"▴":"▾"}</span><button class="pen" aria-label="Bearbeiten">${PEN}</button></div>`:""}</div>${t.log&&t.log.length?`<div class="stand">${short(t.log[0].d)} ${esc(t.log[0].t)}</div>`:""}${upd===t.id?`<div class="up"><input type="text" class="ui" placeholder="Stand" aria-label="Stand" value="${esc(draft)}"></div>`:""}${open_&&t.who&&(ask||tab==="andere"||upd===t.id)?`<div class="nb">${ask||upd===t.id?`<button class="btn" data-plus="3">+3 Tage</button><button class="btn" data-plus="7">+1 Woche</button>`:""}${ask&&upd!==t.id?'<button class="btn nh">Update bekommen</button>':""}<button class="btn cp">Text kopieren</button></div>`:""}${ex&&subs.length?`<div class="subs">${subs.map((s,i)=>`<label><input type="checkbox" data-i="${i}"${s.d?" checked":""}><span>${esc(s.t)}</span></label>`).join("")}</div>`:""}</div>`;
+  const subs=t.subs||[],n=subs.filter(s=>s.d).length,open_=!t.done,late=open_&&t.due&&t.due<today(),ask=open_&&t.who&&t.follow&&t.follow<=today(),ex=open.has(t.id);
+  const meta=[t.due&&`<em${late?' class="red"':""}>${t.who?"bis ":""}${dueTxt(t.due)}</em>`,open_&&t.who&&t.follow&&`<em${ask?' class="red"':""}>Update ${dueTxt(t.follow)}</em>`,t.who&&tab!=="andere"&&`<em>→ ${esc(t.who)}</em>`,t.who&&t.given&&`<em>seit ${short(t.given)}</em>`,!t.who&&t.from&&`<em>von ${esc(t.from)}</em>`,t.cat&&!proj&&`<em class="tag" style="--h:${hue(t.cat)}">${esc(t.cat)}</em>`,t.rep&&'<em aria-label="wiederholt">↻</em>',t.note&&'<em>Notiz</em>'].filter(Boolean).join("");
+  const btns=ex?`<div class="nb">${open_&&t.who?`<button class="btn" data-plus="3">+3 Tage</button><button class="btn" data-plus="7">+1 Woche</button>${upd!==t.id?'<button class="btn nh">Update bekommen</button>':""}<button class="btn cp">Text kopieren</button>`:""}<button class="btn ed">Bearbeiten</button></div>`:"";
+  return `<div class="t${t.done?" done":""}" data-id="${esc(t.id)}"><div class="tr"><button class="ck p${t.prio|0}${open_&&n&&n<subs.length?" half":""}" role="checkbox" aria-checked="${!!t.done}" aria-label="Erledigt: ${esc(t.title)}"><i>${t.done?"✓":""}</i></button><button class="tx"${expands(t)?` aria-expanded="${ex}"`:""}><b>${esc(t.title)}</b><span>${meta}</span></button>${subs.length?`<span class="sc">${n}/${subs.length} ${ex?"▴":"▾"}</span>`:""}</div>${t.log&&t.log.length?`<div class="stand">${short(t.log[0].d)} ${esc(t.log[0].t)}</div>`:""}${upd===t.id?`<div class="up"><input type="text" class="ui" placeholder="Stand" aria-label="Stand" value="${esc(draft)}"></div>`:""}${ex&&subs.length?`<div class="subs">${subs.map((s,i)=>`<label><input type="checkbox" data-i="${i}"${s.d?" checked":""}><span>${esc(s.t)}</span></label>`).join("")}</div>`:""}${btns}</div>`;
 }
 const card=(h,list,o={})=>`<section class="card" id="${o.id||""}"><h2${o.red?' class="red"':""}>${esc(h)}<small>${list.length}</small>${o.who?`<button class="pa" data-add="${esc(o.who)}" aria-label="Neue Aufgabe in ${esc(h)}">+</button>`:""}</h2>${list.map(row).join("")||'<div class="empty">Nichts offen</div>'}</section>`;
 const group=(list,key)=>list.reduce((m,t)=>(m.set(key(t),[...(m.get(key(t))||[]),t]),m),new Map());
 const VIEWS={
   heute(all){
-    const t=today(),w=addD(t,7),o=all.filter(x=>!x.done).sort(byDue),mine=o.filter(x=>!x.who),other=o.filter(x=>x.who);
-    const late=mine.filter(x=>x.due&&x.due<t),now=mine.filter(x=>x.due===t),ask=other.filter(x=>act(x)&&act(x)<=t),week=o.filter(x=>act(x)>t&&act(x)<=w),high=mine.filter(x=>x.prio===2&&(!x.due||x.due>w));
-    const tile=(n,v,to,c="")=>`<button class="tl${c}" data-to="${to}"><span>${n}</span><b>${v}</b></button>`;
-    const cards=[late.length&&card("Überfällig",late,{id:"late",red:1}),now.length&&card("Heute",now,{id:"now"}),ask.length&&card("Update holen",ask,{id:"ask"}),week.length&&card("Nächste 7 Tage",week,{id:"week"}),high.length&&card("Wichtig später",high)].filter(Boolean);
-    return `<div class="tiles">${tile("Überfällig",late.length,"late",late.length?" red":"")}${tile("Heute",now.length,"now")}${tile("Updates",ask.length,"ask",ask.length?" red":"")}${tile("Andere",other.length,"andere")}</div><div class="cols">${cards.join("")||card("Heute",[])}</div>`;
+    const t=today(),o=all.filter(x=>!x.done).sort(byDue),sel=day>t?day:t;
+    const has=new Set(o.map(act));
+    const strip=`<div class="days">${[0,1,2,3,4,5,6].map(i=>{const d=addD(t,i);return `<button data-day="${d}" aria-pressed="${d===sel}" class="${has.has(d)?"has":""}"><b>${+d.slice(8)}</b>${fmt(d,{weekday:"short"})}</button>`}).join("")}</div>`;
+    if(sel!==t)return strip+`<div class="cols one">${card(dueTxt(sel),o.filter(x=>act(x)===sel))}</div>`;
+    const mine=o.filter(x=>!x.who),other=o.filter(x=>x.who),now=mine.filter(x=>x.due&&x.due<=t),late=now.filter(x=>x.due<t),ask=other.filter(x=>act(x)&&act(x)<=t);
+    const chip=(n,v,to,c="")=>v?`<button class="${c}" data-to="${to}">${v} ${n}</button>`:"";
+    const sum=chip("überfällig",late.length,"now","red")+chip("heute",now.length-late.length,"now")+chip(ask.length===1?"Update":"Updates",ask.length,"ask","red")+chip("bei anderen",other.length,"andere");
+    return strip+(sum?`<div class="sum">${sum}</div>`:"")+`<div class="cols one${ask.length?" split":""}">${card("Aufgaben",now,{id:"now"})}${ask.length?card("Update holen",ask,{id:"ask"}):""}</div>`;
+  },
+  anstehend(all){
+    const t=today(),g=group(all.filter(x=>!x.done&&(!act(x)||act(x)>t)).sort(byDue),x=>act(x));
+    return `<div class="cols one">${[...g].map(([d,l])=>card(d?dueTxt(d):"Ohne Termin",l)).join("")||card("Anstehend",[])}</div>`;
   },
   mir(all){
     return `<div class="cols">${card("Bei mir",all.filter(x=>!x.done&&!x.who).sort(byDue))}</div>`;
@@ -117,7 +127,7 @@ const VIEWS={
   }
 };
 const icon=p=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-const TABS={heute:["Heute",'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>'],mir:["Bei mir",'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/>'],andere:["Bei anderen",'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5M16 5a3.5 3.5 0 0 1 0 6.5M18 15c2 .7 3.500 2.300 3.500 5"/>'],erledigt:["Erledigt",'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>']};
+const TABS={heute:["Heute",'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>'],anstehend:["Anstehend",'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>'],mir:["Bei mir",'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/>'],andere:["Bei anderen",'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5M16 5a3.5 3.5 0 0 1 0 6.5M18 15c2 .7 3.500 2.300 3.500 5"/>'],erledigt:["Erledigt",'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>']};
 const seg=(el,opts,val)=>el.innerHTML=Object.entries(opts).map(([k,v])=>`<button type="button" data-v="${k}" aria-pressed="${k===String(val)}">${v}</button>`).join("");
 /* Suche geht über alle Aufgaben, unabhängig von Projektfilter und Reiter */
 function found(){
@@ -130,6 +140,10 @@ function render(){
   $("#proj").innerHTML=`<option value="">Alle Projekte</option>`+pn.map(p=>`<option${p===proj?" selected":""}>${esc(p)}</option>`).join("");
   $("#nav").innerHTML=Object.entries(TABS).map(([k,[n,p]])=>`<button data-tab="${k}"${k===tab?' aria-current="page"':""}>${icon(p)}<span>${n}</span></button>`).join("");
   $("#proj").hidden=!!query;
+  $("#ti").textContent=query?"Suche":TABS[tab][0];
+  const cnt=p=>every().filter(t=>!t.done&&(!p||t.cat===p)).length;
+  const pb=(p,n)=>`<button data-proj="${esc(p)}" aria-pressed="${p===proj}"><span>${esc(n)}</span><small>${cnt(p)}</small></button>`;
+  $("#side").innerHTML=Object.entries(TABS).map(([k,[n,p]])=>`<button data-tab="${k}"${k===tab?' aria-current="page"':""}>${icon(p)}<span>${n}</span></button>`).join("")+`<h2>Projekte</h2>`+pb("","Alle")+pn.map(p=>pb(p,p)).join("");
   $("#view").innerHTML=query?found():VIEWS[tab](tasks());
   status();
 }
@@ -153,7 +167,7 @@ function whoUI(){
 }
 function edit(id,who=""){
   cur=id?DB[id]:null;
-  const t=cur||{title:"",cat:proj,who,due:tab==="heute"?today():"",prio:0};
+  const t=cur||{title:"",cat:proj,who,due:tab==="heute"?(day>today()?day:today()):"",prio:0};
   ePrio=t.prio|0;
   $("#eT").value=t.title;$("#eD").value=t.due||"";$("#eM").value=t.note||"";
   seg($("#eP"),{0:"Normal",1:"Mittel",2:"Hoch"},ePrio);fillCats(t.cat||"");
@@ -243,19 +257,23 @@ $("#view").oninput=e=>{if(e.target.classList.contains("ui"))draft=e.target.value
 $("#view").onkeydown=e=>{if(e.key==="Enter"&&e.target.classList.contains("ui"))saveUpd(e.target.closest(".t").dataset.id)};
 $("#add").onclick=()=>edit();
 $("#proj").onchange=e=>{proj=e.target.value;ls.set("td.proj",proj);render()};
-$("#nav").onclick=e=>{const b=e.target.closest("button");if(b){tab=b.dataset.tab;query=$("#q").value="";render();scrollTo(0,0)}};
+const go=k=>{tab=k;day="";query=$("#q").value="";render();scrollTo(0,0)};
+$("#nav").onclick=e=>{const b=e.target.closest("button");if(b)go(b.dataset.tab)};
+$("#side").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.tab)return go(b.dataset.tab);proj=b.dataset.proj;ls.set("td.proj",proj);render()};
 $("#view").onclick=e=>{
   const b=e.target.closest("button");
   if(!b){const i=e.target.dataset.i;if(i!==undefined){const t=DB[e.target.closest(".t").dataset.id];put({...t,subs:t.subs.map((s,k)=>k===+i?{t:s.t,d:+e.target.checked}:s)})}return}
-  if(b.dataset.to==="andere"){tab="andere";render();return scrollTo(0,0)}
+  if(b.dataset.day){day=b.dataset.day;return render()}
+  if(b.dataset.to==="andere")return go("andere");
   if(b.dataset.to){const c=$("#"+b.dataset.to);return c&&c.scrollIntoView({behavior:"smooth"})}
   if(b.dataset.add!==undefined)return edit(undefined,b.dataset.add);
   const id=b.closest(".t").dataset.id;
   if(b.classList.contains("nh")){upd=id;draft="";render();return $(".ui").focus()}
+  if(b.classList.contains("ed"))return edit(id);
   if(b.dataset.plus)return saveUpd(id,+b.dataset.plus);
   if(b.classList.contains("cp"))return copyAsk(DB[id],b);
   if(b.classList.contains("ck"))toggle(id);
-  else if(b.classList.contains("tx")&&(DB[id].subs||[]).length){open.has(id)?open.delete(id):open.add(id);render()}
+  else if(b.classList.contains("tx")&&expands(DB[id])){open.has(id)?open.delete(id):open.add(id);render()}
   else edit(id);
 };
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){render();sync()}});
