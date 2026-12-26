@@ -39,6 +39,28 @@ main{padding-bottom:170px}
 .sum{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .sum button{border:0;border-radius:99px;background:#fff;box-shadow:var(--sh);min-height:38px;padding:0 14px;font-size:14px;font-weight:600}
 .sum button.red{background:#fdeaea;color:var(--red)}
+.ev i.bar{width:4px;height:30px;border-radius:4px;background:var(--green);justify-self:center}
+.cal{background:#fff;border-radius:var(--r);box-shadow:var(--sh);padding:10px;margin-top:12px}
+.ch{display:flex;align-items:center;gap:6px;padding:0 4px 8px}
+.ch h2{font-size:18px;margin:0 auto 0 0}
+.ch button{border:0;border-radius:99px;background:var(--pan);min-width:40px;min-height:40px;padding:0 12px;font-weight:600;font-size:14px}
+.cg{display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr))}
+.wd,.kw{font-size:11px;color:var(--mut);text-align:center;font-variant-numeric:tabular-nums}
+.wd{padding:2px 0 6px}
+.kw{border-top:1px solid var(--line);padding-top:8px}
+.d{border:0;border-top:1px solid var(--line);background:none;border-radius:0;min-height:52px;padding:4px 1px;display:flex;flex-direction:column;gap:2px;align-items:stretch;justify-content:flex-start;text-align:left}
+.d>b{font-size:14px;font-weight:500;align-self:center;min-width:26px;height:26px;line-height:26px;border-radius:99px;text-align:center;font-variant-numeric:tabular-nums}
+.d.off>b{color:#b4b4ba}
+.d.today>b{background:var(--red);color:#fff}
+.d[aria-pressed=true]{background:var(--pan)}
+.dots{display:flex;justify-content:center;gap:3px;flex-wrap:wrap}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--c)}
+.it{display:none;font-size:11.5px;line-height:1.3;border-radius:6px;padding:2px 4px;overflow-wrap:anywhere;hyphens:auto;background:color-mix(in srgb,var(--c) 12%,#fff);border-left:3px solid var(--c)}
+.it.ghost{opacity:.6}
+.k-t{--c:var(--green)}.k-f{--c:var(--red)}.k-u{--c:var(--blue)}.k-a{--c:#8e8e93}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 4px 0;font-size:12px;color:var(--mut)}
+.leg span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:5px}
+@media(min-width:900px){.it{display:block}.dots{display:none}.d{min-height:92px;padding:4px 3px}#seE{display:none}}
 #side{display:none}
 @media(min-width:900px){
 .shell{display:grid;grid-template-columns:230px minmax(0,1fr);gap:28px;align-items:start}
@@ -94,8 +116,9 @@ dialog{border:0;border-radius:var(--r);padding:16px;width:min(520px,calc(100% - 
 @media(max-width:599px){#ed{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding-top:calc(16px + env(safe-area-inset-top,0px));padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}}
 dialog::backdrop{background:rgb(0 0 0/.35)}
 .f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);margin-top:12px}
-input[type=text],input[type=url],input[type=password],input[type=date],input[type=number],select,textarea{-webkit-appearance:none;appearance:none;width:100%;min-height:46px;border:0;border-radius:12px;background:var(--pan);padding:10px 12px;font-size:16px;color:var(--ink);text-align:left}
-input[type=date]{height:46px}
+input[type=text],input[type=url],input[type=password],input[type=date],input[type=time],input[type=number],select,textarea{-webkit-appearance:none;appearance:none;width:100%;min-height:46px;border:0;border-radius:12px;background:var(--pan);padding:10px 12px;font-size:16px;color:var(--ink);text-align:left}
+input[type=date],input[type=time]{height:46px}
+#eA{margin-bottom:10px}
 input[type=date]::-webkit-date-and-time-value{text-align:left}
 #q{-webkit-appearance:none;appearance:none;width:100%;min-height:46px;border:0;border-radius:99px;background:#fff;box-shadow:var(--sh);padding:10px 18px;font-size:16px;color:var(--ink);margin-top:6px}
 #proj{background-color:#fff;box-shadow:var(--sh);border-radius:99px;font-weight:600;padding-left:18px;margin-top:6px;text-overflow:ellipsis}
@@ -107,8 +130,8 @@ textarea{resize:vertical}
 .btn{min-height:44px;font-weight:600}
 .btn.pri{background:var(--ink);color:#fff}
 .btn.del{color:var(--red)}
-.ft{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
-.ft .del{margin-right:auto}
+.ft{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:16px}
+#eX{margin-right:auto}
 .line{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;margin-top:6px}
 #eLog{list-style:none;margin:6px 0 0;padding:0;font-size:14px;color:var(--mut)}
 .stand{margin:-4px 0 8px 50px;font-size:13px;overflow-wrap:anywhere}
@@ -136,11 +159,13 @@ textarea{resize:vertical}
 
 <dialog id="ed" aria-label="Aufgabe">
 <form id="ef" autocomplete="off">
-<input type="text" id="eT" placeholder="Aufgabe" aria-label="Aufgabe" required>
+<div class="seg" id="eA" role="group" aria-label="Art"></div>
+<input type="text" id="eT" placeholder="Aufgabe" aria-label="Titel" required>
 <div class="fg"><div>
-<label class="f">Wer<select id="eW"></select></label>
+<label class="f" id="eWW">Wer<select id="eW"></select></label>
 <div class="f"><span id="eDL">Fällig</span><input type="date" id="eD" aria-label="Fällig"><input type="date" id="eH" aria-label="Update holen am"></div>
 <div class="quick" id="eQ"></div>
+<div class="two" id="eZ"><label class="f">Von<input type="time" id="eZ1"></label><label class="f">Bis<input type="time" id="eZ2"></label></div>
 <div id="eSt"><label class="f">Stand<input type="text" id="eL" placeholder="Neuer Stand"></label><ul id="eLog"></ul></div>
 <div class="two">
 <label class="f">Projekt<select id="eC"></select></label>
@@ -149,15 +174,16 @@ textarea{resize:vertical}
 <label class="f" id="eGW">Weitergegeben am<input type="date" id="eG"></label>
 </div>
 </div><div>
-<div class="f">Priorität<div class="seg" id="eP" role="group"></div></div>
+<div class="f" id="ePW">Priorität<div class="seg" id="eP" role="group"></div></div>
 <div class="two">
 <label class="f">Wiederholen<select id="eR"></select></label>
 <label class="f" id="eNW">Alle<input type="number" id="eN" min="1" max="99" inputmode="numeric"></label>
+<label class="f" id="eUW">Serie bis<input type="date" id="eU"></label>
 </div>
-<div class="f">Unteraufgaben<div id="eS"></div><div class="quick"><button type="button" id="eSA">+ Unteraufgabe</button></div></div>
+<div class="f" id="eSW">Unteraufgaben<div id="eS"></div><div class="quick"><button type="button" id="eSA">+ Unteraufgabe</button></div></div>
 <label class="f">Notiz<textarea id="eM" rows="2"></textarea></label>
 </div></div>
-<div class="ft"><button type="button" class="btn del" id="eX">Löschen</button><button type="button" class="btn" id="eK">Abbrechen</button><button class="btn pri">Speichern</button></div>
+<div class="ft"><button type="button" class="btn del" id="eX1">Nur diesen Tag</button><button type="button" class="btn del" id="eX">Löschen</button><button type="button" class="btn" id="eK">Abbrechen</button><button class="btn pri">Speichern</button></div>
 </form>
 </dialog>
 
@@ -168,6 +194,7 @@ textarea{resize:vertical}
 <label class="f">Web-App-Adresse<input type="url" id="gU" placeholder="https://script.google.com/…"></label>
 <label class="f">Zugangscode<input type="password" id="gC"></label>
 <p id="msg" aria-live="polite"></p>
+<div class="quick"><button type="button" class="btn" id="seE">Erledigte anzeigen</button></div>
 <div class="ft"><button class="btn" id="seX">Schließen</button><button class="btn pri" id="gGo">Verbinden</button></div>
 </dialog>
 <script src="app.js"></script>
