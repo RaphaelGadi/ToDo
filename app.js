@@ -87,15 +87,35 @@ function toggle(id){
   put(t);
 }
 
+/* ---------- Listen (Projekte, Büros, Personen) zweier Stände zusammenführen ----------
+   at = wann ein Eintrag angelegt oder geändert wurde, gone = wann entfernt */
+const LISTS=["projects","offices","persons"];
+const keyOf=(k,v)=>k+":"+(k==="persons"?v.n:v);
+function mergeCfg(a,b){
+  const at={},gone={},c={id:"cfg",at,gone};
+  for(const x of [a,b]){for(const[k,t]of Object.entries(x.at||{}))at[k]=Math.max(t,at[k]||0);for(const[k,t]of Object.entries(x.gone||{}))gone[k]=Math.max(t,gone[k]||0)}
+  for(const k of LISTS){
+    const m=new Map;
+    for(const x of [a,b])for(const v of x[k]||[]){const key=keyOf(k,v),t=(x.at||{})[key]||0;if(!m.has(key)||t>m.get(key).t)m.set(key,{v,t})}
+    c[k]=[...m].filter(([key,e])=>!(key in gone)||e.t>gone[key]).map(([,e])=>e.v);
+  }
+  return c;
+}
+
 /* ---------- Sync: ein Aufruf schickt Änderungen und holt den Stand ---------- */
 let busy=false,again=false;
 async function sync(){
   const g=ls.get("td.gs",null);if(!g){mode="local";return status()}
   if(busy){again=true;return}busy=true;
-  const sent={...DIRTY};
+  const call=async docs=>(await fetch(g.url,{method:"POST",signal:AbortSignal.timeout(6e4),headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({code:g.code,docs})})).json();
   try{
-    const r=await fetch(g.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({code:g.code,docs:Object.keys(sent).map(id=>DB[id]).filter(Boolean)})});
-    const j=await r.json();
+    /* Geänderte Listen erst mit dem Serverstand zusammenführen */
+    if(DIRTY.cfg){
+      const j=await call([]),srv=j.ok&&j.docs.find(d=>d.id==="cfg");
+      if(srv){const c=mergeCfg(srv,DB.cfg);c.u=Math.max(Date.now(),srv.u+1,DB.cfg.u+1);DB.cfg=c;DIRTY.cfg=c.u;save();render()}
+    }
+    const sent={...DIRTY};
+    const j=await call(Object.keys(sent).map(id=>DB[id]).filter(Boolean));
     if(j.ok){
       for(const id in sent)if(DIRTY[id]===sent[id])delete DIRTY[id];
       let changed=false;
@@ -127,7 +147,7 @@ function row(t){
   const subs=t.subs||[],n=subs.filter(s=>s.d).length,open_=!t.done,late=open_&&t.due&&t.due<today(),ask=open_&&t.who&&t.follow&&t.follow<=today(),ex=open.has(t.id);
   const meta=[t.art==="f"&&'<em class="red">Deadline</em>',t.due&&`<em${late?' class="red"':""}>${t.who?"bis ":""}${dueTxt(t.due)}</em>`,open_&&t.who&&t.follow&&`<em${ask?' class="red"':""}>Update ${dueTxt(t.follow)}</em>`,t.who&&tab!=="andere"&&`<em>→ ${esc(t.who)}</em>`,t.who&&t.given&&`<em>seit ${short(t.given)}</em>`,!t.who&&t.from&&`<em>von ${esc(t.from)}</em>`,t.cat&&!proj&&`<em class="tag" style="--h:${hue(t.cat)}">${esc(t.cat)}</em>`,t.rep&&'<em aria-label="wiederholt">↻</em>',t.note&&'<em>Notiz</em>'].filter(Boolean).join("");
   const btns=ex?`<div class="nb">${open_&&t.who?`<button class="btn" data-plus="3">+3 Tage</button><button class="btn" data-plus="7">+1 Woche</button>${upd!==t.id?'<button class="btn nh">Update bekommen</button>':""}<button class="btn cp">Text kopieren</button>`:""}<button class="btn ed">Bearbeiten</button></div>`:"";
-  return `<div class="t${t.done?" done":""}" data-id="${esc(t.id)}"><div class="tr"><button class="ck p${t.prio|0}${open_&&n&&n<subs.length?" half":""}" role="checkbox" aria-checked="${!!t.done}" aria-label="Erledigt: ${esc(t.title)}"><i>${t.done?"✓":""}</i></button><button class="tx"${expands(t)?` aria-expanded="${ex}"`:""}><b>${esc(t.title)}</b><span>${meta}</span></button>${subs.length?`<span class="sc">${n}/${subs.length} ${ex?"▴":"▾"}</span>`:""}</div>${t.log&&t.log.length?`<div class="stand">${short(t.log[0].d)} ${esc(t.log[0].t)}</div>`:""}${upd===t.id?`<div class="up"><input type="text" class="ui" placeholder="Stand" aria-label="Stand" value="${esc(draft)}"></div>`:""}${ex&&subs.length?`<div class="subs">${subs.map((s,i)=>`<label><input type="checkbox" data-i="${i}"${s.d?" checked":""}><span>${esc(s.t)}</span></label>`).join("")}</div>`:""}${btns}</div>`;
+  return `<div class="t${t.done?" done":""}" data-id="${esc(t.id)}"><div class="tr"><button class="ck p${t.prio|0}${open_&&n&&n<subs.length?" half":""}" role="checkbox" aria-checked="${!!t.done}" aria-label="Erledigt: ${esc(t.title)}"><i>${t.done?"✓":""}</i></button><button class="tx"${expands(t)?` aria-expanded="${ex}"`:""}><b>${esc(t.title)}</b><span>${meta}</span></button>${subs.length?`<span class="sc">${n}/${subs.length} ${ex?"▴":"▾"}</span>`:""}</div>${t.log&&t.log.length?`<div class="stand">${short(t.log[0].d)} ${esc(t.log[0].t)}</div>`:""}${upd===t.id?`<div class="up"><input type="text" class="ui" maxlength="500" placeholder="Stand" aria-label="Stand" value="${esc(draft)}"></div>`:""}${ex&&subs.length?`<div class="subs">${subs.map((s,i)=>`<label><input type="checkbox" data-i="${i}"${s.d?" checked":""}><span>${esc(s.t)}</span></label>`).join("")}</div>`:""}${btns}</div>`;
 }
 const card=(h,list,o={})=>`<section class="card" id="${o.id||""}"><h2${o.red?' class="red"':""}>${esc(h)}<small>${list.length}</small>${o.who?`<button class="pa" data-add="${esc(o.who)}" aria-label="Neue Aufgabe in ${esc(h)}">+</button>`:""}</h2>${list.map(x=>x.k==="t"?evRow(x.t,x.d):row(x.t||x)).join("")||'<div class="empty">Nichts offen</div>'}</section>`;
 const group=(list,key)=>list.reduce((m,t)=>(m.set(key(t),[...(m.get(key(t))||[]),t]),m),new Map());
@@ -137,7 +157,7 @@ const VIEWS={
     const has=new Set(entries(all,t,addD(t,6)).map(x=>x.d));
     const strip=`<div class="days">${[0,1,2,3,4,5,6].map(i=>{const d=addD(t,i);return `<button data-day="${d}" aria-pressed="${d===sel}" class="${has.has(d)?"has":""}"><b>${+d.slice(8)}</b>${fmt(d,{weekday:"short"})}</button>`}).join("")}</div>`;
     if(sel!==t)return strip+`<div class="cols one">${card(dueTxt(sel),entries(all,sel,sel))}</div>`;
-    const mine=o.filter(x=>!x.who),other=o.filter(x=>x.who),now=mine.filter(x=>x.due&&x.due<=t),late=now.filter(x=>x.due<t),ask=other.filter(x=>act(x)&&act(x)<=t);
+    const mine=o.filter(x=>!x.who),other=o.filter(x=>x.who),now=mine.filter(x=>x.due&&x.due<=t),late=now.filter(x=>x.due<t),ask=other.filter(x=>(act(x)&&act(x)<=t)||(x.due&&x.due<=t));
     const events=entries(all,t,t).filter(x=>x.k==="t"),dl=o.filter(x=>x.art==="f"&&x.due>t&&x.due<=addD(t,14));
     const chip=(n,v,to,c="")=>v?`<button class="${c}" data-to="${to}">${v} ${n}</button>`:"";
     const sum=chip("überfällig",late.length,"now","red")+chip("heute",now.length-late.length,"now")+chip(events.length===1?"Termin":"Termine",events.length,"ev")+chip(ask.length===1?"Update":"Updates",ask.length,"ask","red")+chip("bei anderen",other.length,"andere");
@@ -202,7 +222,7 @@ function render(){
 const REPS={"":"Nie",d:"Tage",wd:"Werktags",w:"Wochen",m:"Monate",y:"Jahre"};
 let cur=null,ePrio=0;
 function fillCats(sel){const l=[...projects()];if(sel&&!l.includes(sel))l.push(sel);$("#eC").innerHTML=`<option value="">Keines</option>`+l.map(c=>`<option${c===sel?" selected":""}>${esc(c)}</option>`).join("")}
-const subLine=(s={t:"",d:0})=>{const d=document.createElement("div");d.className="line sub";d.innerHTML=`<input type="checkbox" aria-label="erledigt"${s.d?" checked":""}><input type="text" aria-label="Unteraufgabe" value="${esc(s.t)}"><button type="button" aria-label="Entfernen">×</button>`;d.lastChild.onclick=()=>d.remove();$("#eS").append(d);return d};
+const subLine=(s={t:"",d:0})=>{const d=document.createElement("div");d.className="line sub";d.innerHTML=`<input type="checkbox" aria-label="erledigt"${s.d?" checked":""}><input type="text" maxlength="200" aria-label="Unteraufgabe" value="${esc(s.t)}"><button type="button" aria-label="Entfernen">×</button>`;d.lastChild.onclick=()=>d.remove();$("#eS").append(d);return d};
 const ARTS={"":"Aufgabe",t:"Termin",f:"Deadline"};
 let eArt="",occDay="";
 const repUI=()=>{const u=$("#eR").value;$("#eNW").hidden=["","wd"].includes(u);$("#eUW").hidden=eArt!=="t"||!u};
@@ -263,6 +283,9 @@ $("#ef").onsubmit=e=>{
     subs:ev?[]:[...$("#eS").children].map(l=>({t:l.children[1].value.trim(),d:+l.children[0].checked})).filter(s=>s.t)};
   if(ev)d.done=0;
   if(!cur||cur.due!==due)d.dom=due?+due.slice(8):0;
+  /* fehlt, "", 0, null und [] zählen als gleich */
+  const neu=cur&&DB[cur.id],leer=v=>JSON.stringify(v&&v.length!==0?v:"");
+  if(neu&&neu!==cur)for(const k of new Set([...Object.keys(neu),...Object.keys(d)]))if(leer(d[k])===leer(cur[k]))d[k]=neu[k];
   $("#ed").close();put(d);
 };
 $("#eK").onclick=()=>$("#ed").close();
@@ -293,7 +316,14 @@ function catChange(k,i){
       l.push(v);
     }
   }
-  c[k]=l;put(c);catUI();
+  const now=Date.now(),at={...c.at},gone={...c.gone},old=(DB.cfg&&DB.cfg[k])||[];
+  for(const list of LISTS){
+    const before=(DB.cfg&&DB.cfg[list])||[],after=list===k?l:c[list]||[];
+    for(const v of after)if(!before.includes(v)){at[keyOf(list,v)]=now;delete gone[keyOf(list,v)]}
+    const keys=after.map(v=>keyOf(list,v));
+    for(const v of before)if(!keys.includes(keyOf(list,v)))gone[keyOf(list,v)]=now;
+  }
+  c[k]=l;c.at=at;c.gone=gone;put(c);catUI();
 }
 $("#se").onclick=e=>{const b=e.target.closest("button[data-k]");if(b)catChange(b.dataset.k,b.dataset.i)};
 $("#se").onkeydown=e=>{if(e.key!=="Enter")return;if(e.target.id==="pOff")catChange("persons");else if(e.target.dataset.new)catChange(e.target.dataset.new)};
@@ -310,6 +340,9 @@ $("#gGo").onclick=async()=>{
 };
 
 /* ---------- Bedienung ---------- */
+let undoId="",undoT;
+function undoShow(id){undoId=id;$("#undo").hidden=false;clearTimeout(undoT);undoT=setTimeout(()=>$("#undo").hidden=true,6000)}
+$("#undo").onclick=()=>{$("#undo").hidden=true;if(DB[undoId]&&DB[undoId].done)toggle(undoId)};
 /* Stand darf leer bleiben, dann wird nur der Termin verschoben */
 function saveUpd(id,days=7){const t=DB[id],n=upd===id?draft.trim():"";upd="";put({...t,follow:addD(today(),days),log:n?[{d:today(),t:n},...(t.log||[])].slice(0,20):t.log||[]})}
 const askText=t=>`Hallo${offices().includes(t.who)?"":" "+t.who}, kurze Nachfrage zu „${t.title}“${t.cat?` (${t.cat})`:""}: Wie ist der Stand?${t.due?` Termin ist der ${short(t.due)}`:""} Danke!`;
@@ -340,7 +373,7 @@ $("#view").onclick=e=>{
   if(b.classList.contains("ed"))return edit(id);
   if(b.dataset.plus)return saveUpd(id,+b.dataset.plus);
   if(b.classList.contains("cp"))return copyAsk(DB[id],b);
-  if(b.classList.contains("ck"))toggle(id);
+  if(b.classList.contains("ck")){const offen=!DB[id].done;toggle(id);if(offen)undoShow(id)}
   else if(b.classList.contains("tx")&&expands(DB[id])){open.has(id)?open.delete(id):open.add(id);render()}
   else edit(id);
 };

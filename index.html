@@ -2,6 +2,7 @@
 <html lang="de-AT">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f4f4f7">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -37,13 +38,13 @@ main{padding-bottom:170px}
 .days button[aria-pressed=true]{background:#fff;border-color:var(--line);box-shadow:var(--sh)}
 .days button[aria-pressed=true],.days button[aria-pressed=true] b{color:var(--red)}
 .sum{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.sum button{border:0;border-radius:99px;background:#fff;box-shadow:var(--sh);min-height:38px;padding:0 14px;font-size:14px;font-weight:600}
+.sum button{border:0;border-radius:99px;background:#fff;box-shadow:var(--sh);min-height:44px;padding:0 14px;font-size:14px;font-weight:600}
 .sum button.red{background:#fdeaea;color:var(--red)}
 .ev i.bar{width:4px;height:30px;border-radius:4px;background:var(--green);justify-self:center}
 .cal{background:#fff;border-radius:var(--r);box-shadow:var(--sh);padding:10px;margin-top:12px}
 .ch{display:flex;align-items:center;gap:6px;padding:0 4px 8px}
 .ch h2{font-size:18px;margin:0 auto 0 0}
-.ch button{border:0;border-radius:99px;background:var(--pan);min-width:40px;min-height:40px;padding:0 12px;font-weight:600;font-size:14px}
+.ch button{border:0;border-radius:99px;background:var(--pan);min-width:44px;min-height:44px;padding:0 12px;font-weight:600;font-size:14px}
 .cg{display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr))}
 .wd,.kw{font-size:11px;color:var(--mut);text-align:center;font-variant-numeric:tabular-nums}
 .wd{padding:2px 0 6px}
@@ -126,7 +127,7 @@ select{padding-right:30px;background-image:linear-gradient(45deg,transparent 50%
 textarea{resize:vertical}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:0 10px}
 .quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.quick button,.btn{border:0;border-radius:99px;background:var(--pan);min-height:36px;padding:0 14px;font-size:14px}
+.quick button,.btn{border:0;border-radius:99px;background:var(--pan);min-height:44px;padding:0 14px;font-size:14px}
 .btn{min-height:44px;font-weight:600}
 .btn.pri{background:var(--ink);color:#fff}
 .btn.del{color:var(--red)}
@@ -142,6 +143,7 @@ textarea{resize:vertical}
 .line.sub input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
 .line button{border:0;background:none;color:var(--mut);font-size:22px}
 #msg{font-size:13px;color:var(--mut);margin:8px 0 0}
+#undo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(94px + env(safe-area-inset-bottom,0px));z-index:8;min-height:44px;padding:0 20px;border:0;border-radius:99px;background:var(--ink);color:#fff;font-weight:600;white-space:nowrap;box-shadow:var(--sh)}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
@@ -156,17 +158,18 @@ textarea{resize:vertical}
 </div></div></div>
 <button id="add" aria-label="Neue Aufgabe">+</button>
 <nav id="nav" aria-label="Ansichten"></nav>
+<button id="undo" hidden>Rückgängig</button>
 
 <dialog id="ed" aria-label="Aufgabe">
 <form id="ef" autocomplete="off">
 <div class="seg" id="eA" role="group" aria-label="Art"></div>
-<input type="text" id="eT" placeholder="Aufgabe" aria-label="Titel" required>
+<input type="text" id="eT" maxlength="200" placeholder="Aufgabe" aria-label="Titel" required>
 <div class="fg"><div>
 <label class="f" id="eWW">Wer<select id="eW"></select></label>
 <div class="f"><span id="eDL">Fällig</span><input type="date" id="eD" aria-label="Fällig"><input type="date" id="eH" aria-label="Update holen am"></div>
 <div class="quick" id="eQ"></div>
 <div class="two" id="eZ"><label class="f">Von<input type="time" id="eZ1"></label><label class="f">Bis<input type="time" id="eZ2"></label></div>
-<div id="eSt"><label class="f">Stand<input type="text" id="eL" placeholder="Neuer Stand"></label><ul id="eLog"></ul></div>
+<div id="eSt"><label class="f">Stand<input type="text" id="eL" maxlength="500" placeholder="Neuer Stand"></label><ul id="eLog"></ul></div>
 <div class="two">
 <label class="f">Projekt<select id="eC"></select></label>
 <label class="f" id="eVW">Von<select id="eV"></select></label>
@@ -181,7 +184,7 @@ textarea{resize:vertical}
 <label class="f" id="eUW">Serie bis<input type="date" id="eU"></label>
 </div>
 <div class="f" id="eSW">Unteraufgaben<div id="eS"></div><div class="quick"><button type="button" id="eSA">+ Unteraufgabe</button></div></div>
-<label class="f">Notiz<textarea id="eM" rows="2"></textarea></label>
+<label class="f">Notiz<textarea id="eM" rows="2" maxlength="5000"></textarea></label>
 </div></div>
 <div class="ft"><button type="button" class="btn del" id="eX1">Nur diesen Tag</button><button type="button" class="btn del" id="eX">Löschen</button><button type="button" class="btn" id="eK">Abbrechen</button><button class="btn pri">Speichern</button></div>
 </form>
