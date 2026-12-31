@@ -158,6 +158,16 @@ textarea{resize:vertical}
 #msg{font-size:13px;color:var(--mut);margin:8px 0 0}
 #undo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(94px + env(safe-area-inset-bottom,0px));z-index:8;min-height:44px;padding:0 20px;border:0;border-radius:99px;background:var(--ink);color:#fff;font-weight:600;white-space:nowrap;box-shadow:var(--sh)}
 @media(hover:hover){.tr:hover,#side button:hover,nav button:hover,.days button:hover,.d:hover,.ib:hover{background:var(--pan)}.btn:hover,.quick button:hover,.ch button:hover,#add:hover,#undo:hover{filter:brightness(.93)}.btn.pri:hover,#add:hover,#undo:hover{filter:brightness(1.6)}}
+.wide{display:none}
+@media(min-width:1600px){
+.wrap{max-width:1520px;padding:0 24px}
+.wide{display:block}
+.heute{grid-template-columns:minmax(0,7fr) minmax(0,5fr)!important;column-gap:40px}
+.days{max-width:calc((100% - 40px)*7/12)}
+.cols:not(.heute)>.card{max-width:820px}
+.heute .cols.one{max-width:none}
+#add{right:max(16px,calc(50% - 736px))}
+}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>

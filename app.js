@@ -151,6 +151,11 @@ function plan(t){
   const n=span(),now=today(),ask=t.follow&&t.follow<=now,late=t.due&&t.due<now;
   return `<div class="plan" aria-hidden="true">${mondays(n).map(d=>`<i class="w" style="left:${pos(d,n)}%"></i>`).join("")}${t.due?`<i class="l" style="width:${pos(t.due,n)}%"></i>`:""}${t.follow?`<i class="u${ask?" red":""}" style="left:${pos(t.follow,n)}%"></i>`:""}${t.due?`<i class="f${late?" red":""}" style="left:${pos(t.due,n)}%"></i>`:""}</div><div class="pt"><span${ask?' class="red"':""}>${t.follow?"Update "+dueTxt(t.follow):""}</span><span${late?' class="red"':""}>${t.due?"fällig "+dueTxt(t.due):""}</span></div>`;
 }
+/* Vorschau am breiten Bildschirm: links der Tag, Antippen öffnet den Eintrag */
+function soonRow({d,t,k}){
+  const meta=[k==="u"&&`<em>Update · ${esc(t.who)}</em>`,k==="f"&&'<em class="dl">Deadline</em>',k==="t"&&t.time&&`<em>${esc(t.time)}${t.end?"–"+esc(t.end):""}</em>`,t.cat&&!proj&&`<em class="tag" style="--h:${hue(t.cat)}">${esc(t.cat)}</em>`].filter(Boolean).join("");
+  return `<div class="t ev soon" data-id="${esc(t.id)}" data-d="${d}"><div class="tr"><em class="zeit">${fmt(d,{weekday:"short"})}<br>${+d.slice(8)}.</em><button class="tx"><b>${esc(t.title)}</b><span>${meta}</span></button></div></div>`;
+}
 function row(t){
   if(isEv(t))return evRow(t);
   const subs=t.subs||[],n=subs.filter(s=>s.d).length,open_=!t.done,late=open_&&t.due&&t.due<today(),ask=open_&&t.who&&t.follow&&t.follow<=today(),ex=open.has(t.id),bars=tab==="andere"&&!query&&open_&&t.who;
@@ -159,7 +164,7 @@ function row(t){
   const btns=ex?`<div class="nb">${open_&&t.who?`<button class="btn" data-plus="3">+3 Tage</button><button class="btn" data-plus="7">+1 Woche</button>${upd!==t.id?'<button class="btn nh">Update bekommen</button>':""}<button class="btn cp">Text kopieren</button>`:""}<button class="btn ed">Bearbeiten</button></div>`:ask?'<div class="nb q"><button class="btn pri cp">Text kopieren</button><button class="btn" data-plus="3">+3 Tage</button><button class="btn" data-plus="7">+1 Woche</button></div>':"";
   return `<div class="t${t.done?" done":""}" data-id="${esc(t.id)}"><div class="tr"><button class="ck p${t.prio|0}${open_&&n&&n<subs.length?" half":""}" role="checkbox" aria-checked="${!!t.done}" aria-label="Erledigt: ${esc(t.title)}"><i>${t.done?"✓":""}</i></button><button class="tx"${expands(t)?` aria-expanded="${ex}"`:""}><b>${esc(t.title)}</b><span>${meta}</span></button>${subs.length?`<span class="sc">${n}/${subs.length} ${ex?"▴":"▾"}</span>`:""}</div>${bars?plan(t):""}${t.log&&t.log.length?`<div class="stand">${short(t.log[0].d)} ${esc(t.log[0].t)}</div>`:""}${upd===t.id?`<div class="up"><input type="text" class="ui" maxlength="500" placeholder="Stand" aria-label="Stand" value="${esc(draft)}"></div>`:""}${ex&&subs.length?`<div class="subs">${subs.map((s,i)=>`<label><input type="checkbox" data-i="${i}"${s.d?" checked":""}><span>${esc(s.t)}</span></label>`).join("")}</div>`:""}${btns}</div>`;
 }
-const card=(h,list,o={})=>`<section class="card"><h2${o.who?' class="big"':""}>${esc(h)}<small>${list.length}</small>${o.who?`<button class="pa" data-add="${esc(o.who)}" aria-label="Neue Aufgabe in ${esc(h)}">+</button>`:""}</h2>${o.axis||""}${list.map(x=>x.k==="t"?evRow(x.t,x.d):row(x.t||x)).join("")||'<div class="empty">Nichts offen</div>'}</section>`;
+const card=(h,list,o={})=>`<section class="card"><h2${o.who?' class="big"':""}>${esc(h)}<small>${list.length}</small>${o.who?`<button class="pa" data-add="${esc(o.who)}" aria-label="Neue Aufgabe in ${esc(h)}">+</button>`:""}</h2>${o.axis||""}${list.map(x=>x.soon?soonRow(x):x.k==="t"?evRow(x.t,x.d):row(x.t||x)).join("")||'<div class="empty">Nichts offen</div>'}</section>`;
 const group=(list,key)=>list.reduce((m,t)=>(m.set(key(t),[...(m.get(key(t))||[]),t]),m),new Map());
 const VIEWS={
   heute(all){
@@ -170,7 +175,8 @@ const VIEWS={
     const mine=o.filter(x=>!x.who),other=o.filter(x=>x.who),now=mine.filter(x=>x.due&&x.due<=t),ask=other.filter(x=>(act(x)&&act(x)<=t)||(x.due&&x.due<=t));
     const events=entries(all,t,t).filter(x=>x.k==="t"),dl=o.filter(x=>x.art==="f"&&x.due>t&&x.due<=addD(t,14));
     const side=[events.length&&card(events.length===1?"Termin":"Termine",events),ask.length&&card("Nachhaken",ask),dl.length&&card("Deadlines 14 Tage",dl)].filter(Boolean);
-    return strip+`<div class="cols one${side.length?" split":""}">${card("Jetzt dran",now)}${side.length?`<div class="cols one" style="margin:0">${side.join("")}</div>`:""}</div>`;
+    const soon=entries(all,addD(t,1),addD(t,7)).map(x=>({...x,soon:1}));
+    return strip+`<div class="cols one heute${side.length?" split":""}">${card("Jetzt dran",now)}<div class="cols one" style="margin:0">${side.join("")}<div class="wide">${card("Nächste 7 Tage",soon)}</div></div></div>`;
   },
   anstehend(all){
     const t=today(),from=addD(t,1);
@@ -376,7 +382,7 @@ $("#view").onclick=e=>{
   if(b.dataset.day){day=b.dataset.day;return render()}
   if(b.dataset.add!==undefined)return edit(undefined,b.dataset.add);
   const el=b.closest(".t"),id=el.dataset.id;
-  if(isEv(DB[id]))return edit(id,"",el.dataset.d);
+  if(isEv(DB[id])||el.classList.contains("soon"))return edit(id,"",el.dataset.d);
   if(b.classList.contains("nh")){upd=id;draft="";render();return $(".ui").focus()}
   if(b.classList.contains("ed"))return edit(id);
   if(b.dataset.plus)return saveUpd(id,+b.dataset.plus);
