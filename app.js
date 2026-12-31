@@ -136,20 +136,30 @@ const byDue=(a,b)=>(act(a)||"9999").localeCompare(act(b)||"9999")||b.prio-a.prio
 const short=d=>fmt(d,{day:"numeric",month:"numeric"});
 const hue=s=>[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,200);
 /* Knöpfe und Unteraufgaben erscheinen erst nach dem Antippen */
-const timeTxt=t=>t.time?t.time+(t.end?"–"+t.end:""):"";
 function evRow(t,d=t.due){
-  const meta=[`<em>${dueTxt(d)}</em>`,t.time&&`<em>${esc(timeTxt(t))}</em>`,t.cat&&!proj&&`<em class="tag" style="--h:${hue(t.cat)}">${esc(t.cat)}</em>`,t.rep&&'<em aria-label="wiederholt">↻</em>',t.note&&'<em>Notiz</em>'].filter(Boolean).join("");
-  return `<div class="t ev" data-id="${esc(t.id)}" data-d="${d}"><div class="tr"><i class="bar"></i><button class="tx"><b>${esc(t.title)}</b><span>${meta}</span></button></div></div>`;
+  const meta=[query&&`<em>${dueTxt(d)}</em>`,t.end&&`<em>bis ${esc(t.end)}</em>`,t.cat&&!proj&&`<em class="tag" style="--h:${hue(t.cat)}">${esc(t.cat)}</em>`,t.rep&&'<em aria-label="wiederholt">↻</em>',t.note&&'<em>Notiz</em>'].filter(Boolean).join("");
+  return `<div class="t ev" data-id="${esc(t.id)}" data-d="${d}"><div class="tr">${t.time?`<em class="zeit">${esc(t.time)}</em>`:'<i class="bar"></i>'}<button class="tx"><b>${esc(t.title)}</b><span>${meta}</span></button></div></div>`;
 }
 const expands=t=>!!((t.subs||[]).length||(t.who&&!t.done));
+/* Terminplan "Bei anderen": Balken ab heute bis Fälligkeit, Kreis = Update, Raute = fällig */
+const days=(a,b)=>Math.round((utc(b)-utc(a))/864e5);
+const span=()=>Math.min(42,Math.max(14,...tasks().filter(x=>!x.done&&x.who&&!isEv(x)).flatMap(x=>[x.due,x.follow]).filter(Boolean).map(d=>days(today(),d))));
+const pos=(d,n)=>+(Math.min(1,Math.max(0,days(today(),d)/n))*100).toFixed(1);
+const mondays=n=>{const t=today(),out=[];for(let i=7-(utc(t).getUTCDay()+6)%7;i<=n;i+=7)out.push(addD(t,i));return out};
+const axis=n=>`<div class="axis" aria-hidden="true"><span>KW ${kw(today())}</span>${mondays(n).filter(d=>pos(d,n)>=16&&pos(d,n)<=95).map(d=>`<span style="left:${pos(d,n)}%">${kw(d)}</span>`).join("")}</div>`;
+function plan(t){
+  const n=span(),now=today(),ask=t.follow&&t.follow<=now,late=t.due&&t.due<now;
+  return `<div class="plan" aria-hidden="true">${mondays(n).map(d=>`<i class="w" style="left:${pos(d,n)}%"></i>`).join("")}${t.due?`<i class="l" style="width:${pos(t.due,n)}%"></i>`:""}${t.follow?`<i class="u${ask?" red":""}" style="left:${pos(t.follow,n)}%"></i>`:""}${t.due?`<i class="f${late?" red":""}" style="left:${pos(t.due,n)}%"></i>`:""}</div><div class="pt"><span${ask?' class="red"':""}>${t.follow?"Update "+dueTxt(t.follow):""}</span><span${late?' class="red"':""}>${t.due?"fällig "+dueTxt(t.due):""}</span></div>`;
+}
 function row(t){
   if(isEv(t))return evRow(t);
-  const subs=t.subs||[],n=subs.filter(s=>s.d).length,open_=!t.done,late=open_&&t.due&&t.due<today(),ask=open_&&t.who&&t.follow&&t.follow<=today(),ex=open.has(t.id);
-  const meta=[t.art==="f"&&'<em class="red">Deadline</em>',t.due&&`<em${late?' class="red"':""}>${t.who?"bis ":""}${dueTxt(t.due)}</em>`,open_&&t.who&&t.follow&&`<em${ask?' class="red"':""}>Update ${dueTxt(t.follow)}</em>`,t.who&&tab!=="andere"&&`<em>→ ${esc(t.who)}</em>`,t.who&&t.given&&`<em>seit ${short(t.given)}</em>`,!t.who&&t.from&&`<em>von ${esc(t.from)}</em>`,t.cat&&!proj&&`<em class="tag" style="--h:${hue(t.cat)}">${esc(t.cat)}</em>`,t.rep&&'<em aria-label="wiederholt">↻</em>',t.note&&'<em>Notiz</em>'].filter(Boolean).join("");
-  const btns=ex?`<div class="nb">${open_&&t.who?`<button class="btn" data-plus="3">+3 Tage</button><button class="btn" data-plus="7">+1 Woche</button>${upd!==t.id?'<button class="btn nh">Update bekommen</button>':""}<button class="btn cp">Text kopieren</button>`:""}<button class="btn ed">Bearbeiten</button></div>`:"";
-  return `<div class="t${t.done?" done":""}" data-id="${esc(t.id)}"><div class="tr"><button class="ck p${t.prio|0}${open_&&n&&n<subs.length?" half":""}" role="checkbox" aria-checked="${!!t.done}" aria-label="Erledigt: ${esc(t.title)}"><i>${t.done?"✓":""}</i></button><button class="tx"${expands(t)?` aria-expanded="${ex}"`:""}><b>${esc(t.title)}</b><span>${meta}</span></button>${subs.length?`<span class="sc">${n}/${subs.length} ${ex?"▴":"▾"}</span>`:""}</div>${t.log&&t.log.length?`<div class="stand">${short(t.log[0].d)} ${esc(t.log[0].t)}</div>`:""}${upd===t.id?`<div class="up"><input type="text" class="ui" maxlength="500" placeholder="Stand" aria-label="Stand" value="${esc(draft)}"></div>`:""}${ex&&subs.length?`<div class="subs">${subs.map((s,i)=>`<label><input type="checkbox" data-i="${i}"${s.d?" checked":""}><span>${esc(s.t)}</span></label>`).join("")}</div>`:""}${btns}</div>`;
+  const subs=t.subs||[],n=subs.filter(s=>s.d).length,open_=!t.done,late=open_&&t.due&&t.due<today(),ask=open_&&t.who&&t.follow&&t.follow<=today(),ex=open.has(t.id),bars=tab==="andere"&&!query&&open_&&t.who;
+  const over=late&&!t.who?days(t.due,today()):0;
+  const meta=[t.art==="f"&&'<em class="dl">Deadline</em>',!bars&&t.due&&`<em${late?' class="red"':""}>${over?`${over} ${over===1?"Tag":"Tage"} drüber`:(t.who?"bis ":"")+dueTxt(t.due)}</em>`,!bars&&open_&&t.who&&t.follow&&`<em${ask?' class="red"':""}>Update ${dueTxt(t.follow)}</em>`,t.who&&tab!=="andere"&&`<em>→ ${esc(t.who)}</em>`,t.who&&t.given&&`<em>seit ${short(t.given)}</em>`,!t.who&&t.from&&`<em>von ${esc(t.from)}</em>`,t.cat&&!proj&&`<em class="tag" style="--h:${hue(t.cat)}">${esc(t.cat)}</em>`,t.rep&&'<em aria-label="wiederholt">↻</em>',t.note&&'<em>Notiz</em>'].filter(Boolean).join("");
+  const btns=ex?`<div class="nb">${open_&&t.who?`<button class="btn" data-plus="3">+3 Tage</button><button class="btn" data-plus="7">+1 Woche</button>${upd!==t.id?'<button class="btn nh">Update bekommen</button>':""}<button class="btn cp">Text kopieren</button>`:""}<button class="btn ed">Bearbeiten</button></div>`:ask?'<div class="nb q"><button class="btn pri cp">Text kopieren</button><button class="btn" data-plus="3">+3 Tage</button><button class="btn" data-plus="7">+1 Woche</button></div>':"";
+  return `<div class="t${t.done?" done":""}" data-id="${esc(t.id)}"><div class="tr"><button class="ck p${t.prio|0}${open_&&n&&n<subs.length?" half":""}" role="checkbox" aria-checked="${!!t.done}" aria-label="Erledigt: ${esc(t.title)}"><i>${t.done?"✓":""}</i></button><button class="tx"${expands(t)?` aria-expanded="${ex}"`:""}><b>${esc(t.title)}</b><span>${meta}</span></button>${subs.length?`<span class="sc">${n}/${subs.length} ${ex?"▴":"▾"}</span>`:""}</div>${bars?plan(t):""}${t.log&&t.log.length?`<div class="stand">${short(t.log[0].d)} ${esc(t.log[0].t)}</div>`:""}${upd===t.id?`<div class="up"><input type="text" class="ui" maxlength="500" placeholder="Stand" aria-label="Stand" value="${esc(draft)}"></div>`:""}${ex&&subs.length?`<div class="subs">${subs.map((s,i)=>`<label><input type="checkbox" data-i="${i}"${s.d?" checked":""}><span>${esc(s.t)}</span></label>`).join("")}</div>`:""}${btns}</div>`;
 }
-const card=(h,list,o={})=>`<section class="card" id="${o.id||""}"><h2${o.red?' class="red"':""}>${esc(h)}<small>${list.length}</small>${o.who?`<button class="pa" data-add="${esc(o.who)}" aria-label="Neue Aufgabe in ${esc(h)}">+</button>`:""}</h2>${list.map(x=>x.k==="t"?evRow(x.t,x.d):row(x.t||x)).join("")||'<div class="empty">Nichts offen</div>'}</section>`;
+const card=(h,list,o={})=>`<section class="card"><h2${o.who?' class="big"':""}>${esc(h)}<small>${list.length}</small>${o.who?`<button class="pa" data-add="${esc(o.who)}" aria-label="Neue Aufgabe in ${esc(h)}">+</button>`:""}</h2>${o.axis||""}${list.map(x=>x.k==="t"?evRow(x.t,x.d):row(x.t||x)).join("")||'<div class="empty">Nichts offen</div>'}</section>`;
 const group=(list,key)=>list.reduce((m,t)=>(m.set(key(t),[...(m.get(key(t))||[]),t]),m),new Map());
 const VIEWS={
   heute(all){
@@ -157,12 +167,10 @@ const VIEWS={
     const has=new Set(entries(all,t,addD(t,6)).map(x=>x.d));
     const strip=`<div class="days">${[0,1,2,3,4,5,6].map(i=>{const d=addD(t,i);return `<button data-day="${d}" aria-pressed="${d===sel}" class="${has.has(d)?"has":""}"><b>${+d.slice(8)}</b>${fmt(d,{weekday:"short"})}</button>`}).join("")}</div>`;
     if(sel!==t)return strip+`<div class="cols one">${card(dueTxt(sel),entries(all,sel,sel))}</div>`;
-    const mine=o.filter(x=>!x.who),other=o.filter(x=>x.who),now=mine.filter(x=>x.due&&x.due<=t),late=now.filter(x=>x.due<t),ask=other.filter(x=>(act(x)&&act(x)<=t)||(x.due&&x.due<=t));
+    const mine=o.filter(x=>!x.who),other=o.filter(x=>x.who),now=mine.filter(x=>x.due&&x.due<=t),ask=other.filter(x=>(act(x)&&act(x)<=t)||(x.due&&x.due<=t));
     const events=entries(all,t,t).filter(x=>x.k==="t"),dl=o.filter(x=>x.art==="f"&&x.due>t&&x.due<=addD(t,14));
-    const chip=(n,v,to,c="")=>v?`<button class="${c}" data-to="${to}">${v} ${n}</button>`:"";
-    const sum=chip("überfällig",late.length,"now","red")+chip("heute",now.length-late.length,"now")+chip(events.length===1?"Termin":"Termine",events.length,"ev")+chip(ask.length===1?"Update":"Updates",ask.length,"ask","red")+chip("bei anderen",other.length,"andere");
-    const side=[events.length&&card("Termine",events,{id:"ev"}),dl.length&&card("Deadlines 14 Tage",dl,{id:"dl"}),ask.length&&card("Update holen",ask,{id:"ask"})].filter(Boolean);
-    return strip+(sum?`<div class="sum">${sum}</div>`:"")+`<div class="cols one${side.length?" split":""}">${card("Aufgaben",now,{id:"now"})}${side.length?`<div class="cols one" style="margin:0">${side.join("")}</div>`:""}</div>`;
+    const side=[events.length&&card(events.length===1?"Termin":"Termine",events),ask.length&&card("Nachhaken",ask),dl.length&&card("Deadlines 14 Tage",dl)].filter(Boolean);
+    return strip+`<div class="cols one${side.length?" split":""}">${card("Jetzt dran",now)}${side.length?`<div class="cols one" style="margin:0">${side.join("")}</div>`:""}</div>`;
   },
   anstehend(all){
     const t=today(),from=addD(t,1);
@@ -189,7 +197,7 @@ const VIEWS={
   },
   andere(all){
     const g=group(all.filter(x=>!x.done&&x.who).sort(byDue),x=>x.who),list=[...g.keys()].sort((a,b)=>(officeOf(a)||a).localeCompare(officeOf(b)||b,"de")||a.localeCompare(b,"de"));
-    return `<div class="cols">${list.map(n=>card(whoTxt(n),g.get(n),{who:n})).join("")||card("Bei anderen",[])}</div>`;
+    return `<div class="cols">${list.map(n=>card(whoTxt(n),g.get(n),{who:n,axis:axis(span())})).join("")||card("Bei anderen",[])}</div>`;
   },
   erledigt(all){
     const min=Date.now()-30*864e5;
@@ -205,12 +213,13 @@ function found(){
   return `<div class="cols">${card("Treffer",every().filter(hit).sort((a,b)=>!!a.done-!!b.done||byDue(a,b)))}</div>`;
 }
 function render(){
-  $("#hd").textContent=new Date().toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"})+" · KW "+kw(today());
   const pn=names();if(proj&&!pn.includes(proj)){proj="";ls.set("td.proj","")}
   $("#proj").innerHTML=`<option value="">Alle Projekte</option>`+pn.map(p=>`<option${p===proj?" selected":""}>${esc(p)}</option>`).join("");
   $("#nav").innerHTML=Object.entries(TABS).filter(([k])=>k!=="erledigt").map(([k,[n,p]])=>`<button data-tab="${k}"${k===tab?' aria-current="page"':""}>${icon(p)}<span>${n}</span></button>`).join("");
   $("#proj").hidden=!!query;
-  $("#ti").textContent=query?"Suche":TABS[tab][0];
+  const heute=tab==="heute"&&!query,now=today();
+  $("#ti").textContent=query?"Suche":heute?fmt(now,{weekday:"long"})+", "+ +now.slice(8)+".":TABS[tab][0];
+  $("#hd").textContent=(heute?fmt(now,{month:"long"}):fmt(now,{weekday:"long",day:"numeric",month:"long"}))+" · KW "+kw(now);
   const cnt=p=>every().filter(t=>!t.done&&!isEv(t)&&(!p||t.cat===p)).length;
   const pb=(p,n)=>`<button data-proj="${esc(p)}" aria-pressed="${p===proj}"><span>${esc(n)}</span><small>${cnt(p)}</small></button>`;
   $("#side").innerHTML=Object.entries(TABS).map(([k,[n,p]])=>`<button data-tab="${k}"${k===tab?' aria-current="page"':""}>${icon(p)}<span>${n}</span></button>`).join("")+`<h2>Projekte</h2>`+pb("","Alle")+pn.map(p=>pb(p,p)).join("");
@@ -354,8 +363,9 @@ $("#q").oninput=e=>{query=e.target.value.trim().toLowerCase();render()};
 $("#view").oninput=e=>{if(e.target.classList.contains("ui"))draft=e.target.value};
 $("#view").onkeydown=e=>{if(e.key==="Enter"&&e.target.classList.contains("ui"))saveUpd(e.target.closest(".t").dataset.id)};
 $("#add").onclick=()=>edit();
+$("#sb").onclick=()=>{const q=$("#q");q.hidden=!q.hidden;if(!q.hidden)return q.focus();query=q.value="";render()};
 $("#proj").onchange=e=>{proj=e.target.value;ls.set("td.proj",proj);render()};
-const go=k=>{tab=k;day="";month=today().slice(0,7);picked=today();query=$("#q").value="";render();scrollTo(0,0)};
+const go=k=>{tab=k;day="";month=today().slice(0,7);picked=today();query=$("#q").value="";$("#q").hidden=true;render();scrollTo(0,0)};
 $("#nav").onclick=e=>{const b=e.target.closest("button");if(b)go(b.dataset.tab)};
 $("#side").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.tab)return go(b.dataset.tab);proj=b.dataset.proj;ls.set("td.proj",proj);render()};
 $("#view").onclick=e=>{
@@ -364,8 +374,6 @@ $("#view").onclick=e=>{
   if(b.dataset.cal){picked=b.dataset.cal;month=picked.slice(0,7);return render()}
   if(b.dataset.m!==undefined){const m=+b.dataset.m;month=m?addM(month+"-01",m,1).slice(0,7):today().slice(0,7);picked=month===today().slice(0,7)?today():month+"-01";return render()}
   if(b.dataset.day){day=b.dataset.day;return render()}
-  if(b.dataset.to==="andere")return go("andere");
-  if(b.dataset.to){const c=$("#"+b.dataset.to);return c&&c.scrollIntoView({behavior:"smooth"})}
   if(b.dataset.add!==undefined)return edit(undefined,b.dataset.add);
   const el=b.closest(".t"),id=el.dataset.id;
   if(isEv(DB[id]))return edit(id,"",el.dataset.d);
